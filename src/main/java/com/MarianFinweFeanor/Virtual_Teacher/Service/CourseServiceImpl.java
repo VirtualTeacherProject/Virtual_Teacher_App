@@ -12,7 +12,11 @@ import com.MarianFinweFeanor.Virtual_Teacher.exceptions.EntityNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.Optional;
 
 @Service
@@ -250,5 +254,17 @@ public class CourseServiceImpl implements CourseService {
     public List<Course> getCoursesByStatus(String status) {
         //todo look up filtering and exception handling
         return courseRepository.findByStatus(status);
+    }
+
+    @Override
+    public List<String> getTopicSuggestions() {
+        Map<String, String> byKey = new TreeMap<>();
+        for (String raw : courseRepository.findDistinctTopics()) {
+            String topic = Course.normalizeTopic(raw);
+            if (topic != null && !topic.isEmpty()) {
+                byKey.putIfAbsent(topic.toLowerCase(Locale.ROOT), topic);
+            }
+        }
+        return new ArrayList<>(byKey.values());
     }
 }

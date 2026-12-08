@@ -169,7 +169,7 @@ public class CoursePrerequisiteServiceImpl implements CoursePrerequisiteService 
 
     private static boolean sameTopic(Course a, Course b) {
         return a.getTopic() != null && b.getTopic() != null
-                && a.getTopic().trim().equalsIgnoreCase(b.getTopic().trim());
+                && Course.normalizeTopic(a.getTopic()).equalsIgnoreCase(Course.normalizeTopic(b.getTopic()));
     }
 
     /** SCRUM-52: only the course's own teacher or an admin. */

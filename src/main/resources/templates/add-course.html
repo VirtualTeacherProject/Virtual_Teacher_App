@@ -23,7 +23,10 @@
 
         <div class="mb-3">
             <label class="form-label">Topic</label>
-            <input class="form-control" th:field="*{topic}" required>
+            <input class="form-control" th:field="*{topic}" list="topic-suggestions" required>
+            <datalist id="topic-suggestions"><!-- SCRUM-48 follow-up: topics already in use; a new one can still be typed -->
+                <option th:each="t : ${topicSuggestions}" th:value="${t}"></option>
+            </datalist>
             <div class="text-danger small" th:if="${#fields.hasErrors('topic')}" th:errors="*{topic}"></div>
         </div>
 

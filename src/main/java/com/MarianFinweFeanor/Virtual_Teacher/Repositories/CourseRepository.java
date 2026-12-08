@@ -4,6 +4,7 @@ import com.MarianFinweFeanor.Virtual_Teacher.Model.Course;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -31,6 +32,10 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
             String email,
             String teacherTitle
     );
+
+    /** SCRUM-48 follow-up: every topic in use, for the topic suggestions on the course forms. */
+    @Query("select distinct c.topic from Course c where c.topic is not null")
+    List<String> findDistinctTopics();
 
     //later if course list grows, switch to pageable
     // Page<Course> findByTitleContainingIgnoreCase(String title, Pageable pageable);

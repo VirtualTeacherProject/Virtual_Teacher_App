@@ -70,6 +70,21 @@ public class Course {
                 .collect(java.util.stream.Collectors.toSet());
     }
 
+    /**
+     * SCRUM-48 follow-up: topics are stored trimmed with single inner spaces, so
+     * "  Java   Basics " is saved as "Java Basics". Forms, REST JSON and services
+     * all set the topic through here; rows loaded from the database are not
+     * touched (field access), so comparisons normalise too.
+     */
+    public void setTopic(String topic) {
+        this.topic = normalizeTopic(topic);
+    }
+
+    /** Trims and collapses runs of whitespace into one space; null stays null. */
+    public static String normalizeTopic(String topic) {
+        return topic == null ? null : topic.trim().replaceAll("\\s+", " ");
+    }
+
     public Double getPassingGrade() {
         return passingGrade;
     }

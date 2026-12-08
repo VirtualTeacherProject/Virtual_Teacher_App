@@ -51,5 +51,12 @@ public interface CourseService {
      */
     Course assignTeacher(Long courseId, Long teacherId);
 
+    /**
+     * SCRUM-48 follow-up: the topics already in use, normalised (trimmed, single
+     * spaces), without blanks or duplicates that differ only in case, sorted
+     * ignoring case. Shown as suggestions on the course forms.
+     */
+    List<String> getTopicSuggestions();
+
 
 }

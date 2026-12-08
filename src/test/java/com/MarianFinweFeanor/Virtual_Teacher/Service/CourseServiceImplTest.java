@@ -809,4 +809,50 @@ class CourseServiceImplTest {
         assertThrows(EntityNotFoundException.class, () -> courseService.createCourseAs(course, "ghost@test.com"));
         verify(courseRepository, never()).save(any(Course.class));
     }
+
+    // --- SCRUM-48 follow-up: topic normalisation and suggestions --------------
+
+    @Test
+    void setTopic_shouldTrimAndCollapseInnerSpaces() {
+        Course c = new Course();
+        c.setTopic("  Java \t  Basics  ");
+        assertEquals("Java Basics", c.getTopic());
+    }
+
+    @Test
+    void setTopic_shouldKeepNull_andTurnBlankIntoEmpty() {
+        Course c = new Course();
+        c.setTopic(null);
+        assertNull(c.getTopic());
+        c.setTopic("   ");
+        assertEquals("", c.getTopic());
+    }
+
+    @Test
+    void updateCourse_shouldSaveTheNormalisedTopic() {
+        Course updated = new Course();
+        updated.setTitle("Java");
+        updated.setTopic("  Java   Basics ");
+        when(courseRepository.findById(1L)).thenReturn(Optional.of(course));
+        when(courseRepository.save(course)).thenReturn(course);
+
+        courseService.updateCourse(1L, updated);
+
+        assertEquals("Java Basics", course.getTopic());
+    }
+
+    @Test
+    void getTopicSuggestions_shouldNormalise_dropBlanksAndCaseDuplicates_andSort() {
+        when(courseRepository.findDistinctTopics()).thenReturn(java.util.Arrays.asList(
+                "Python", " java  basics", "Java Basics", "", "   ", null, "art", "Java"));
+
+        assertEquals(List.of("art", "Java", "java basics", "Python"),
+                courseService.getTopicSuggestions());
+    }
+
+    @Test
+    void getTopicSuggestions_shouldBeEmpty_whenNoCourseHasATopic() {
+        when(courseRepository.findDistinctTopics()).thenReturn(List.of());
+        assertTrue(courseService.getTopicSuggestions().isEmpty());
+    }
 }

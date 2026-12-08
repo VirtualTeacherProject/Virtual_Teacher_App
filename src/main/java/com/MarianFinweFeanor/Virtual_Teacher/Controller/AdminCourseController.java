@@ -43,6 +43,7 @@ public class AdminCourseController {
         Course course = courseService.getCourseById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Course", id));
         model.addAttribute("course", course);
+        model.addAttribute("topicSuggestions", courseService.getTopicSuggestions());   // SCRUM-48 follow-up
         addTeacherOptions(model, course.getTeacher(),
                 course.getTeacher() == null ? null : course.getTeacher().getUserId());
         return "admin/course-edit";
@@ -88,6 +89,7 @@ public class AdminCourseController {
         if (br.hasErrors()) {
             form.setCourseId(id); // the form posts back to this course
             addTeacherOptions(model, existing.getTeacher(), teacherId);
+            model.addAttribute("topicSuggestions", courseService.getTopicSuggestions());
             return "admin/course-edit";
         }
 

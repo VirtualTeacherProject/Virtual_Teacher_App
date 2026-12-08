@@ -170,4 +170,28 @@ class AdminCourseControllerTest {
 
         verify(courseService, never()).updateCourse(anyLong(), any(Course.class));
     }
+
+    // --- SCRUM-48 follow-up: topic suggestions ---------------------------------
+
+    @Test
+    void editForm_shouldSuggestTopicsInUse() throws Exception {
+        given(courseService.getTopicSuggestions()).willReturn(List.of("Java", "Programming"));
+
+        mockMvc.perform(get("/admin/courses/1/edit"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("list=\"topic-suggestions\"")))
+                .andExpect(content().string(containsString("<datalist id=\"topic-suggestions\">")))
+                .andExpect(content().string(containsString("<option value=\"Java\"></option>")))
+                .andExpect(content().string(containsString("<option value=\"Programming\"></option>")));
+    }
+
+    @Test
+    void submitEdit_shouldStillSuggestTopics_whenTheFormIsShownAgain() throws Exception {
+        given(courseService.getTopicSuggestions()).willReturn(List.of("Java"));
+
+        mockMvc.perform(editForm("40").param("status", "ARCHIVED"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin/course-edit"))
+                .andExpect(content().string(containsString("<option value=\"Java\"></option>")));
+    }
 }

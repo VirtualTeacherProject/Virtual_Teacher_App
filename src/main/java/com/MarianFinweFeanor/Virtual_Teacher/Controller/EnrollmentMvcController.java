@@ -140,6 +140,7 @@ public class EnrollmentMvcController {
     public String showAddCourseForm(Model model, Principal principal) {
         userService.ensureApprovedTeacher(principal.getName());
         model.addAttribute("course", new Course());
+        model.addAttribute("topicSuggestions", courseService.getTopicSuggestions());   // SCRUM-48 follow-up
         return "add-course";
     }
 
@@ -149,10 +150,12 @@ public class EnrollmentMvcController {
     public String submitAddCourse(@Valid @ModelAttribute("course") Course course,
                                   BindingResult br,
                                   Principal principal,
+                                  Model model,
                                   RedirectAttributes ra) {
         userService.ensureApprovedTeacher(principal.getName());
 
         if (br.hasErrors()) {
+            model.addAttribute("topicSuggestions", courseService.getTopicSuggestions());
             return "add-course";
         }
 
@@ -183,6 +186,7 @@ public class EnrollmentMvcController {
         courseAccessService.ensureCanManageCourse(c, principal.getName());   // SCRUM-52
 
         model.addAttribute("course", c);
+        model.addAttribute("topicSuggestions", courseService.getTopicSuggestions());   // SCRUM-48 follow-up
         return "edit-course";
     }
 
@@ -202,6 +206,7 @@ public class EnrollmentMvcController {
         courseAccessService.ensureCanManageCourse(existing, principal.getName());   // SCRUM-52
 
         if (br.hasErrors()) {
+            model.addAttribute("topicSuggestions", courseService.getTopicSuggestions());
             return "edit-course";
         }
 

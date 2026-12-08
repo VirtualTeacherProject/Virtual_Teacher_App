@@ -332,4 +332,35 @@ class CoursePrerequisiteServiceImplTest {
 
         assertDoesNotThrow(() -> service.ensurePrerequisitesMet(STUDENT, 1L));
     }
+
+    // --- SCRUM-48 follow-up ------------------------------------------------------
+
+    @Test
+    void addPrerequisite_shouldTreatRepeatedInnerSpacesAsOne_evenForRowsSavedBeforeNormalising() {
+        // Rows saved before the setter normalised topics are loaded as stored (field access).
+        org.springframework.test.util.ReflectionTestUtils.setField(advanced, "topic", "Java  Basics");
+        org.springframework.test.util.ReflectionTestUtils.setField(basics, "topic", " java basics ");
+        managing(advanced);
+        when(courseRepository.findById(2L)).thenReturn(Optional.of(basics));
+        when(prerequisiteRepository.findByCourse_CourseIdAndPrerequisiteCourse_CourseId(1L, 2L))
+                .thenReturn(Optional.empty());
+        when(prerequisiteRepository.findByCourse_CourseIdAndRequiredTrue(2L)).thenReturn(List.of());
+
+        service.addPrerequisite(1L, 2L, true, TEACHER);
+
+        assertTrue(saved().isRequired());
+    }
+
+    @Test
+    void addPrerequisite_shouldStillRefuse_whenTopicsDifferInWords() {
+        basics.setTopic("Java Programming");
+        managing(advanced);
+        when(courseRepository.findById(2L)).thenReturn(Optional.of(basics));
+        when(prerequisiteRepository.findByCourse_CourseIdAndPrerequisiteCourse_CourseId(1L, 2L))
+                .thenReturn(Optional.empty());
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> service.addPrerequisite(1L, 2L, true, TEACHER));
+        assertEquals(CoursePrerequisiteServiceImpl.OTHER_TOPIC, ex.getMessage());
+    }
 }
