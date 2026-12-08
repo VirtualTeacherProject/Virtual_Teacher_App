@@ -61,9 +61,15 @@ Note that `EnrollmentMvcController` is mapped to `/courses` and is effectively t
 
 Layer 3 exists because `ROLE_TEACHER` alone is not sufficient: users who register as teachers get `teacherApproved = false` and must be approved by an admin (`/admin/users/pending-teachers`). Admins always pass `ensureApprovedTeacher` and can use all teacher functionality.
 
+Course management additionally goes through `CourseAccessService.ensureCanManageCourse` (SCRUM-52): only the course's own teacher or an admin.
+
+**Email verification (SCRUM-43).** New accounts start with `User.emailVerified = false` and get a one-time link (`/verify-email?token=…`, 24 h, table `user_tokens`). `Config/EmailVerificationFilter`, added to the chain after authorisation, refuses every non-GET/HEAD/OPTIONS request from an unverified user (web → redirect to `/verify-email?required`, `/api/**` → 403 JSON), so new write routes are covered automatically. Mail goes through `MailService`; without `spring.mail.host` (the local default) the email and its link are written to the log, so copy the link from the console when testing. Pre-existing accounts and the seeded admin are verified.
+
+**Request binding (open, SCRUM-53).** Controllers bind request data straight onto entities, and `/register` currently accepts any `role` and a `userId`. Until SCRUM-53 is done, never trust ids or roles from a form or JSON body: clear ids on create paths and copy only allowed fields.
+
 `CustomUserDetailsService` maps `UserRole` to a single `ROLE_<role>` authority and disables accounts whose `status` is not `ACTIVE`.
 
-`Config/GlobalModelAttributes` injects `currentUserData` (email, names, role, `teacherApproved`, `canManageCourses`) into every Thymeleaf model; templates and `fragments/navbar.html` rely on it rather than on per-controller attributes.
+`Config/GlobalModelAttributes` injects `currentUserData` (email, names, role, `teacherApproved`, `canManageCourses`, `emailVerified`) into every Thymeleaf model; templates and `fragments/navbar.html` rely on it rather than on per-controller attributes.
 
 Passwords use a `DelegatingPasswordEncoder` (bcrypt default, `{noop}` accepted for legacy rows — see `db/update_passwords_noop.sql`).
 

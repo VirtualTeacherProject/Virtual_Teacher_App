@@ -42,7 +42,23 @@ SCRUM-40	Git history should clearly communicate development order, features and 
 
 
 ## Remaining — grouped by feature, in proposed order
-All tickets below are NOT STARTED: no code, entity, dependency or commit for them exists on main (checked 2026-11-18).
+All tickets below are NOT STARTED: no code, entity, dependency or commit for them exists on main (checked 2026-11-18; SCRUM-53 added 2026-12-08).
+
+### 0. Security — do first
+# Ticket	Description	Status	Evidence / notes
+SCRUM-53	Requests can only set the fields a user may change (mass assignment, CWE-915 / OWASP API3)	NOT STARTED	Placeholder number until the ticket exists in Jira; replaces audit issue 13. Found 2026-12-08 while working on SCRUM-43 and confirmed by hand the same day: an anonymous POST /register with role=ADMIN created an admin account that could log in and use /admin. Size S (about a day: half for part A, the rest for part B). Plan below; branch feature/SCRUM-53-registration-mass-assignment.
+Cause: several controllers bind request data straight onto JPA entities (User, Course, Lecture) with no allow-list, and the create paths save whatever arrives, including the id. SecurityConfig is not the problem: it decides who may call a URL, not which fields the request may set, and /register must stay public.
+Part A, public registration (critical, anyone without logging in):
+  - POST /register (UserMvcController -> UserService.saveUser): role=ADMIN gives an admin account (confirmed); userId=<n> turns "create" into "update user n" and overwrites that account's email, password, names, role and flags, i.e. account takeover including admin1 (found by reading the code, not run, to keep the local data).
+  - POST /api/users (UserRestController): not exploitable today only by accident. User.password is @JsonIgnore, so the password is dropped and encoding null fails with 400; API registration therefore never works.
+  - Fix: @InitBinder allow-list on UserMvcController (email, password, firstName, lastName, profilePicture, role). New UserService.registerUser(...) that always creates a user: refuses a userId, accepts only STUDENT or TEACHER (anything else is refused, not silently changed), sets teacherApproved and emailVerified itself and sends the SCRUM-43 link. /register and POST /api/users both use it; the API takes a small request object with a password field (so API registration works again) and answers 400 for a userId or ADMIN. saveUser is no longer reachable from public endpoints.
+Part B, create endpoints for teachers (approved teacher login needed):
+  - POST /courses/add and POST /api/courses: a courseId in the request is kept, so "create" saves over that existing course; another teacher's course can be overwritten (bypasses SCRUM-52 ownership).
+  - POST /courses/{id}/lectures/add-lecture and POST /api/lectures: a lectureId is kept, so "create" takes over that lecture and moves it into the caller's course.
+  - Found by reading the code, not run. Fix: the create services clear the id (CourseService.createCourse/createCourseAs, LectureService.createLectures), plus @InitBinder allow-lists on the course and lecture forms.
+Not affected (checked): /profile and the admin user/course edit forms copy only allowed fields onto the stored entity.
+Tests: both registration attacks refused through the form and the API (role=ADMIN, userId), normal student and teacher registration still works (teacher pending approval, unverified, link sent), course and lecture create with a foreign id create a new row and leave the other one untouched. No migration.
+Follow-up idea (not in this ticket): replace entity binding with small form/request objects everywhere.
 
 ### 1. Access to course content (shared enrollment guard)
 # Ticket	Description	Status	Evidence / notes
