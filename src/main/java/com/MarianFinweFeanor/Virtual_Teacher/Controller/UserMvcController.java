@@ -55,7 +55,10 @@ public class UserMvcController {
 
         try {
             userService.saveUser(user);
-            ra.addFlashAttribute("msg", "Account created! Please log in.");
+            // SCRUM-43: saveUser sent the verification link
+            ra.addFlashAttribute("msg", "Account created! We sent a verification link to "
+                    + user.getEmail() + ". You can log in now, but you need to verify your email "
+                    + "before you can enrol, submit work or post.");
             return "redirect:/login";
         }
         catch (EntityDuplicateException e) {

@@ -64,6 +64,15 @@ public class User {
     @Column(nullable = false)
     private boolean teacherApproved = false;
 
+    /**
+     * SCRUM-43: false until the user opens the link sent to their address.
+     * Unverified users can log in and browse but cannot change anything.
+     * Read-only in JSON so a client cannot verify itself.
+     */
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+    @Column(name = "email_verified", nullable = false)
+    private boolean emailVerified = false;
+
 
     // --- Enrollments owned by this student ---
     @OneToMany(mappedBy = "student", cascade = CascadeType.ALL,

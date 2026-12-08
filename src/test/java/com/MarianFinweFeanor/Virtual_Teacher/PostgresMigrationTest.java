@@ -186,6 +186,17 @@ class PostgresMigrationTest {
         prerequisite.setRequired(true);
         em.persist(prerequisite);
 
+        com.MarianFinweFeanor.Virtual_Teacher.Model.UserToken token =
+                new com.MarianFinweFeanor.Virtual_Teacher.Model.UserToken();   // SCRUM-43 (V10)
+        token.setToken("abc");
+        token.setUser(teacher);
+        token.setPurpose(com.MarianFinweFeanor.Virtual_Teacher.Model.TokenPurpose.EMAIL_VERIFICATION);
+        token.setCreatedAt(LocalDateTime.of(2026, 12, 8, 12, 0));
+        token.setExpiresAt(LocalDateTime.of(2026, 12, 9, 12, 0));
+        em.persist(token);
+        teacher.setEmailVerified(true);
+        em.merge(teacher);
+
         em.flush();
         em.clear();
 
@@ -213,5 +224,10 @@ class PostgresMigrationTest {
                 em.find(CoursePrerequisite.class, prerequisite.getPrerequisiteId());
         assertThat(storedPrerequisite.isRequired()).isTrue();
         assertThat(storedPrerequisite.getPrerequisiteCourse().getTitle()).isEqualTo("Java basics");
+        com.MarianFinweFeanor.Virtual_Teacher.Model.UserToken storedToken =
+                em.find(com.MarianFinweFeanor.Virtual_Teacher.Model.UserToken.class, token.getTokenId());
+        assertThat(storedToken.getToken()).isEqualTo("abc");
+        assertThat(storedToken.getUsedAt()).isNull();
+        assertThat(em.find(User.class, teacher.getUserId()).isEmailVerified()).isTrue();
     }
 }

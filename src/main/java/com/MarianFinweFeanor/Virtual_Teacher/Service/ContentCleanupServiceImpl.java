@@ -4,6 +4,7 @@ import com.MarianFinweFeanor.Virtual_Teacher.Model.Assignment;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.ResourceRequest;
 import com.MarianFinweFeanor.Virtual_Teacher.Repositories.AssignmentRepository;
 import com.MarianFinweFeanor.Virtual_Teacher.Repositories.CoursePrerequisiteRepository;
+import com.MarianFinweFeanor.Virtual_Teacher.Repositories.UserTokenRepository;
 import com.MarianFinweFeanor.Virtual_Teacher.Repositories.CourseResourceRepository;
 import com.MarianFinweFeanor.Virtual_Teacher.Repositories.LectureAttendanceRepository;
 import com.MarianFinweFeanor.Virtual_Teacher.Repositories.LectureCommentRepository;
@@ -41,6 +42,7 @@ public class ContentCleanupServiceImpl implements ContentCleanupService {
     private final LectureAttendanceRepository lectureAttendanceRepository;
     private final LectureProgressRepository lectureProgressRepository;
     private final CoursePrerequisiteRepository coursePrerequisiteRepository;   // SCRUM-48
+    private final UserTokenRepository userTokenRepository;                  // SCRUM-43
     private final Path uploadDir;
 
     @Autowired
@@ -52,6 +54,7 @@ public class ContentCleanupServiceImpl implements ContentCleanupService {
                                      LectureAttendanceRepository lectureAttendanceRepository,
                                      LectureProgressRepository lectureProgressRepository,
                                      CoursePrerequisiteRepository coursePrerequisiteRepository,
+                                     UserTokenRepository userTokenRepository,
                                      @Value("${app.upload.dir}") String uploadDir) {
         this.assignmentRepository = assignmentRepository;
         this.lectureCommentRepository = lectureCommentRepository;
@@ -61,6 +64,7 @@ public class ContentCleanupServiceImpl implements ContentCleanupService {
         this.lectureAttendanceRepository = lectureAttendanceRepository;
         this.lectureProgressRepository = lectureProgressRepository;
         this.coursePrerequisiteRepository = coursePrerequisiteRepository;
+        this.userTokenRepository = userTokenRepository;
         this.uploadDir = Paths.get(uploadDir).toAbsolutePath().normalize();
     }
 
@@ -112,6 +116,8 @@ public class ContentCleanupServiceImpl implements ContentCleanupService {
                 lectureProgressRepository.findByStudent_UserId(userId));
         resourceRequestRepository.deleteAll(
                 resourceRequestRepository.findByStudent_UserId(userId));
+        // SCRUM-43: the user's email tokens
+        userTokenRepository.deleteAll(userTokenRepository.findByUser_UserId(userId));
         // SCRUM-36: requests assigned to the user belong to their authors and stay;
         // only the assignment and the user's answer go.
         List<ResourceRequest> assigned = resourceRequestRepository.findByAssignee_UserId(userId);

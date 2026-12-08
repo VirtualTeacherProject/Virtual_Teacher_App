@@ -29,7 +29,7 @@ class FlywayMigrationTest {
     private static final List<String> TABLES = List.of(
             "USERS", "COURSES", "LECTURES", "ENROLLMENTS",
             "ASSIGNMENTS", "LECTURE_COMMENTS", "LECTURE_NOTES", "COURSE_RESOURCES", "RESOURCE_REQUESTS",
-            "LECTURE_ATTENDANCE", "LECTURE_PROGRESS", "COURSE_PREREQUISITES");
+            "LECTURE_ATTENDANCE", "LECTURE_PROGRESS", "COURSE_PREREQUISITES", "USER_TOKENS");
 
     private DataSource dataSource;
     private JdbcTemplate jdbc;
@@ -122,6 +122,25 @@ class FlywayMigrationTest {
         assertThat(jdbc.queryForObject("select required from course_prerequisites", Boolean.class)).isFalse();
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.update(prerequisite))
                 .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+
+        // SCRUM-43 (V10): email tokens, unique by value
+        String token = "insert into user_tokens (token, user_id, purpose, created_at, expires_at) "
+                + "values ('abc', (select user_id from users), 'EMAIL_VERIFICATION', current_timestamp, current_timestamp)";
+        jdbc.update(token);
+        assertThat(jdbc.queryForObject("select used_at from user_tokens", java.sql.Timestamp.class)).isNull();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.update(token))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void v10_shouldTreatExistingUsersAsVerified() {
+        flyway("9").migrate();
+        jdbc.update("insert into users (email, password, first_name, last_name, role, status, teacher_approved) "
+                + "values ('anna@test.com', 'x', 'Anna', 'A', 'STUDENT', 'ACTIVE', false)");
+
+        flyway().migrate();
+
+        assertThat(jdbc.queryForObject("select email_verified from users", Boolean.class)).isTrue();
     }
 
     @Test

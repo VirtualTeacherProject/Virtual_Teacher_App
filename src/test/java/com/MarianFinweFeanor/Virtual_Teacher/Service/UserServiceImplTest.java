@@ -47,6 +47,9 @@ class UserServiceImplTest {
     @Mock
     private ContentCleanupService contentCleanupService;
 
+    @Mock
+    private com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.EmailVerificationService emailVerificationService;   // SCRUM-43
+
     @InjectMocks
     private UserServiceImpl userService;
 
@@ -622,5 +625,34 @@ class UserServiceImplTest {
         List<User> result = userService.findAssignableTeachers();
 
         assertEquals(List.of(teacher, admin), result);
+    }
+
+    // --- SCRUM-43: email verification ------------------------------------------
+
+    @Test
+    void saveUser_shouldSaveNewUserUnverified_andSendTheVerificationLink() {
+        student.setUserId(null);
+        student.setEmailVerified(true);   // e.g. sent by a client; ignored for new users
+        when(userRepository.existsByEmail("student@test.com")).thenReturn(false);
+        when(passwordEncoder.encode("rawPassword")).thenReturn("encodedPassword");
+        when(userRepository.save(student)).thenReturn(student);
+
+        User result = userService.saveUser(student);
+
+        assertFalse(result.isEmailVerified());
+        verify(emailVerificationService).sendVerification(student);
+    }
+
+    @Test
+    void saveUser_shouldNotSendALink_whenAnExistingUserIsSaved() {
+        student.setEmailVerified(true);
+        when(userRepository.existsByEmailAndUserIdNot("student@test.com", 1L)).thenReturn(false);
+        when(passwordEncoder.encode("rawPassword")).thenReturn("encodedPassword");
+        when(userRepository.save(student)).thenReturn(student);
+
+        User result = userService.saveUser(student);
+
+        assertTrue(result.isEmailVerified());
+        verifyNoInteractions(emailVerificationService);
     }
 }

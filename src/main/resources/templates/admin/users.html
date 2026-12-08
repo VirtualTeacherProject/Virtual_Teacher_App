@@ -71,7 +71,11 @@
                     <!-- Adjust field names to your User entity -->
                     <td th:text="${u.userId}">1</td>
 
-                    <td th:text="${u.email}">user@example.com</td>
+                    <td>
+                        <span th:text="${u.email}">user@example.com</span>
+                        <!-- SCRUM-43 -->
+                        <span th:if="${!u.emailVerified}" class="badge bg-warning text-dark">unverified</span>
+                    </td>
 
                     <td>
                         <span th:text="${u.firstName}">First</span>
@@ -109,6 +113,16 @@
                               th:if="${u.role.name() != 'STUDENT'}">
                             <button type="submit" class="btn btn-sm btn-secondary">
                                 Make Student
+                            </button>
+                        </form>
+
+                        <!-- SCRUM-43: admin fallback when the email does not arrive -->
+                        <form th:action="@{'/admin/users/' + ${u.userId} + '/verify-email'}"
+                              method="post"
+                              style="display:inline"
+                              th:if="${!u.emailVerified}">
+                            <button type="submit" class="btn btn-sm btn-outline-success">
+                                Mark email verified
                             </button>
                         </form>
 

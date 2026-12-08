@@ -37,6 +37,7 @@ public class VirtualTeacherApplication {
 				admin.setRole(UserRole.ADMIN);
 				admin.setStatus("ACTIVE");
 				admin.setProfilePicture("default.png");
+				admin.setEmailVerified(true);   // SCRUM-43
 
 				userRepository.save(admin);
 				System.out.println("Admin seeded successfully");

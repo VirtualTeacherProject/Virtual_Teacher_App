@@ -25,6 +25,7 @@ import java.util.Optional;
 public class AdminUserController {
 
     private final UserService userService;
+    private final com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.EmailVerificationService emailVerificationService;   // SCRUM-43
 
     // list all users
     @GetMapping
@@ -173,6 +174,15 @@ public class AdminUserController {
     public String activateUser(@PathVariable Long id, RedirectAttributes ra) {
         userService.activateUser(id);
         ra.addFlashAttribute("msg", "User activated.");
+        return "redirect:/admin/users";
+    }
+
+    // POST /admin/users/{id}/verify-email
+    // SCRUM-43: fallback when a user's verification email does not arrive.
+    @PostMapping("/{id}/verify-email")
+    public String markEmailVerified(@PathVariable Long id, RedirectAttributes ra) {
+        emailVerificationService.markVerified(id);
+        ra.addFlashAttribute("msg", "Email marked as verified.");
         return "redirect:/admin/users";
     }
 

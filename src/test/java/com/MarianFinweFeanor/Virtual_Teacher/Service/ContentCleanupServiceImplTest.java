@@ -58,6 +58,9 @@ class ContentCleanupServiceImplTest {
     private com.MarianFinweFeanor.Virtual_Teacher.Repositories.CoursePrerequisiteRepository
             coursePrerequisiteRepository;   // SCRUM-48
 
+    @Mock
+    private com.MarianFinweFeanor.Virtual_Teacher.Repositories.UserTokenRepository userTokenRepository;   // SCRUM-43
+
     @TempDir
     Path uploadDir;
 
@@ -71,7 +74,8 @@ class ContentCleanupServiceImplTest {
         cleanupService = new ContentCleanupServiceImpl(
                 assignmentRepository, lectureCommentRepository, lectureNoteRepository,
                 courseResourceRepository, resourceRequestRepository, lectureAttendanceRepository,
-                lectureProgressRepository, coursePrerequisiteRepository, uploadDir.toString());
+                lectureProgressRepository, coursePrerequisiteRepository, userTokenRepository,
+                uploadDir.toString());
     }
 
     private Assignment submission(Path file) {
@@ -167,6 +171,9 @@ class ContentCleanupServiceImplTest {
         when(lectureAttendanceRepository.findByStudent_UserId(1L)).thenReturn(attendance);
         List<LectureProgress> progress = List.of(new LectureProgress());
         when(lectureProgressRepository.findByStudent_UserId(1L)).thenReturn(progress);
+        List<com.MarianFinweFeanor.Virtual_Teacher.Model.UserToken> tokens =
+                List.of(new com.MarianFinweFeanor.Virtual_Teacher.Model.UserToken());
+        when(userTokenRepository.findByUser_UserId(1L)).thenReturn(tokens);
 
         cleanupService.deleteUserContent(1L);
 
@@ -176,6 +183,7 @@ class ContentCleanupServiceImplTest {
         verify(resourceRequestRepository).deleteAll(requests);
         verify(lectureAttendanceRepository).deleteAll(attendance);   // SCRUM-28
         verify(lectureProgressRepository).deleteAll(progress);      // SCRUM-51
+        verify(userTokenRepository).deleteAll(tokens);              // SCRUM-43
         assertFalse(Files.exists(mine));
         assertTrue(Files.exists(someoneElses));
     }

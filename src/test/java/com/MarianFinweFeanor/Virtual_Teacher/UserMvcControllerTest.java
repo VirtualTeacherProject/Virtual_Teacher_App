@@ -54,7 +54,7 @@ class UserMvcControllerTest {
                         .param("password", "123456"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/login"))
-                .andExpect(flash().attribute("msg", "Account created! Please log in."));
+                .andExpect(flash().attribute("msg", org.hamcrest.Matchers.containsString("We sent a verification link to")));
     }
 
     @Test

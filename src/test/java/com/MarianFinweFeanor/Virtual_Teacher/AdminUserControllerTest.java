@@ -40,6 +40,7 @@ class AdminUserControllerTest {
 
     @MockBean private UserService userService;
     @MockBean private UserRepository userRepository;
+    @MockBean private com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.EmailVerificationService emailVerificationService;   // SCRUM-43
 
     private static User user(String first, String last, String email) {
         User user = new User();
@@ -198,5 +199,32 @@ class AdminUserControllerTest {
                 .andExpect(content().string(not(containsString("/admin/users/1/activate"))))
                 .andExpect(content().string(containsString("/admin/users/2/activate")))
                 .andExpect(content().string(not(containsString("/admin/users/2/deactivate"))));
+    }
+
+    // --- SCRUM-43: email verification ------------------------------------------
+
+    @Test
+    void listUsers_shouldFlagUnverifiedUsers_andOfferToVerifyThem() throws Exception {
+        User unverified = user("Anna", "Petrova", "anna@test.com");
+        User verified = user("Boris", "B", "boris@test.com");
+        verified.setUserId(2L);
+        verified.setEmailVerified(true);
+        given(userService.searchUsers(isNull(), isNull())).willReturn(List.of(unverified, verified));
+
+        mockMvc.perform(get("/admin/users"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(">unverified<")))
+                .andExpect(content().string(containsString("/admin/users/1/verify-email")))
+                .andExpect(content().string(not(containsString("/admin/users/2/verify-email"))));
+    }
+
+    @Test
+    void markEmailVerified_shouldVerifyTheUser() throws Exception {
+        mockMvc.perform(post("/admin/users/1/verify-email"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/users"))
+                .andExpect(flash().attribute("msg", "Email marked as verified."));
+
+        verify(emailVerificationService).markVerified(1L);
     }
 }

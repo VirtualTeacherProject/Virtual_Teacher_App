@@ -63,7 +63,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @Import({CourseServiceImpl.class, LectureServiceImpl.class, UserServiceImpl.class,
         EnrollmentServiceImpl.class, ContentCleanupServiceImpl.class,
         com.MarianFinweFeanor.Virtual_Teacher.Service.CoursePrerequisiteServiceImpl.class,   // SCRUM-48
-        com.MarianFinweFeanor.Virtual_Teacher.Service.CourseAccessServiceImpl.class})
+        com.MarianFinweFeanor.Virtual_Teacher.Service.CourseAccessServiceImpl.class,
+        com.MarianFinweFeanor.Virtual_Teacher.Service.EmailVerificationServiceImpl.class,   // SCRUM-43
+        com.MarianFinweFeanor.Virtual_Teacher.Service.MailServiceImpl.class})
 @TestPropertySource(properties = "app.upload.dir=target/test-uploads")
 class DeletionPolicyIntegrationTest {
 
@@ -83,6 +85,8 @@ class DeletionPolicyIntegrationTest {
     @Autowired private CourseResourceRepository resourceRepository;
     @Autowired private ResourceRequestRepository requestRepository;
     @Autowired private LectureAttendanceRepository attendanceRepository;
+    @Autowired private com.MarianFinweFeanor.Virtual_Teacher.Repositories.UserTokenRepository userTokenRepository;   // SCRUM-43
+    @Autowired private com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.EmailVerificationService emailVerificationService;
 
     @MockBean private PasswordEncoder passwordEncoder;
 
@@ -250,6 +254,21 @@ class DeletionPolicyIntegrationTest {
         assertThat(noteRepository.count()).isEqualTo(1);
         assertThat(resourceRepository.count()).isEqualTo(3);
         assertThat(requestRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void deletingAStudent_shouldRemoveTheirEmailTokens_only() {
+        // SCRUM-43: verification links (the mail itself is only logged in tests)
+        emailVerificationService.sendVerification(anna);
+        emailVerificationService.sendVerification(boris);
+        flushAndClear();
+        assertThat(userTokenRepository.count()).isEqualTo(2);
+
+        userService.deleteUserById(anna.getUserId());
+        flushAndClear();
+
+        assertThat(userTokenRepository.findByUser_UserId(anna.getUserId())).isEmpty();
+        assertThat(userTokenRepository.findByUser_UserId(boris.getUserId())).hasSize(1);
     }
 
     @Test

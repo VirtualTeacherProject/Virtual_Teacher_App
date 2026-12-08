@@ -37,6 +37,8 @@
 
 <h2>Login</h2>
 
+<p th:if="${msg}" id="login-msg" th:text="${msg}" style="color: green">Account created</p>
+<p th:if="${param.error}" id="login-error" style="color: #b00">Wrong email or password, or the account is deactivated.</p>
 
 <!--<form method="post" action="/login">-->
 <!--    <label for="username">Email:</label>-->

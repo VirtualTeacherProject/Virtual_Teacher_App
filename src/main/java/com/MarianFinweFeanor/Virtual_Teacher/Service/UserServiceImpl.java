@@ -4,6 +4,7 @@ import com.MarianFinweFeanor.Virtual_Teacher.Model.Course;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.UserRole;
 import com.MarianFinweFeanor.Virtual_Teacher.Repositories.CourseRepository;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.ContentCleanupService;
+import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.EmailVerificationService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.EnrollmentService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.UserService;
 import com.MarianFinweFeanor.Virtual_Teacher.exceptions.EntityDuplicateException;
@@ -33,6 +34,7 @@ public class UserServiceImpl implements UserService {
     private final PasswordEncoder passwordEncoder;
     private final CourseRepository courseRepository;
     private final ContentCleanupService contentCleanupService;
+    private final EmailVerificationService emailVerificationService;   // SCRUM-43
 
     private static final Sort USER_SORT = Sort.by("lastName", "firstName", "email");
 
@@ -41,12 +43,14 @@ public class UserServiceImpl implements UserService {
                            EnrollmentService enrollmentService,
                            PasswordEncoder passwordEncoder,
                            CourseRepository courseRepository,
-                           ContentCleanupService contentCleanupService) {
+                           ContentCleanupService contentCleanupService,
+                           EmailVerificationService emailVerificationService) {
         this.userRepository = userRepo;
         this.enrollmentService = enrollmentService;
         this.passwordEncoder = passwordEncoder;
         this.courseRepository = courseRepository;
         this.contentCleanupService = contentCleanupService;
+        this.emailVerificationService = emailVerificationService;
     }
 
 //    @Override
@@ -79,7 +83,8 @@ public class UserServiceImpl implements UserService {
     @Override
     public User saveUser(User user) {
         // check duplicate
-        if (user.getUserId() == null) {
+        boolean isNew = user.getUserId() == null;
+        if (isNew) {
 
             // New user → check pure email duplicate
             if (userRepository.existsByEmail(user.getEmail())) {
@@ -93,6 +98,9 @@ public class UserServiceImpl implements UserService {
             else {
                 user.setTeacherApproved(true);
             }
+
+            // SCRUM-43: new accounts must confirm their address first
+            user.setEmailVerified(false);
 
         }
 
@@ -114,7 +122,11 @@ public class UserServiceImpl implements UserService {
         // NEW: encode the raw password coming from the form
         user.setPassword(passwordEncoder.encode(user.getPassword()));
 
-        return userRepository.save(user);
+        User saved = userRepository.save(user);
+        if (isNew) {
+            emailVerificationService.sendVerification(saved);   // SCRUM-43
+        }
+        return saved;
     }
 
     @Override

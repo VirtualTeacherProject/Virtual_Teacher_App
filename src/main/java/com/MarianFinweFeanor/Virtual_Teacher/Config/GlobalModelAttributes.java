@@ -48,7 +48,8 @@ public class GlobalModelAttributes {
                     "lastName", "",
                     "role", "",
                     "teacherApproved", false,
-                    "canManageCourses", false
+                    "canManageCourses", false,
+                    "emailVerified", true
             );
         }
 
@@ -60,7 +61,8 @@ public class GlobalModelAttributes {
                     "lastName", "",
                     "role", "",
                     "teacherApproved", false,
-                    "canManageCourses", false
+                    "canManageCourses", false,
+                    "emailVerified", true
             );
         }
 
@@ -78,7 +80,8 @@ public class GlobalModelAttributes {
                 "lastName", u.getLastName(),
                 "role", u.getRole().name(), // display role: TEACHER/STUDENT/ADMIN
                 "teacherApproved", u.isTeacherApproved(),
-                "canManageCourses", canManageCourses
+                "canManageCourses", canManageCourses,
+                "emailVerified", u.isEmailVerified()   // SCRUM-43
         );
     }
 

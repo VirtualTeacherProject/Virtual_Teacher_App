@@ -14,6 +14,8 @@ import org.springframework.security.config.annotation.web.configurers.HeadersCon
 import org.springframework.security.crypto.password.NoOpPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.EmailVerificationService;
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 
 import java.util.HashMap;
@@ -28,12 +30,15 @@ import static org.springframework.security.web.util.matcher.AntPathRequestMatche
 public class SecurityConfig {
 
     private CustomUserDetailsService userDetailsService;
+    private final EmailVerificationService emailVerificationService;   // SCRUM-43
 
 
     @Autowired
-    public SecurityConfig(CustomUserDetailsService userDetailsService) {
+    public SecurityConfig(CustomUserDetailsService userDetailsService,
+                          EmailVerificationService emailVerificationService) {
 
         this.userDetailsService = userDetailsService;
+        this.emailVerificationService = emailVerificationService;
     }
 
 
@@ -70,6 +75,8 @@ public class SecurityConfig {
                                 new AntPathRequestMatcher("/login", "GET"),
                                 new AntPathRequestMatcher("/home", "GET"),
                                 new AntPathRequestMatcher("/register", "GET"),
+                                // SCRUM-43: the link in the verification email works without logging in
+                                new AntPathRequestMatcher("/verify-email", "GET"),
                                 new AntPathRequestMatcher("/h2-console/**")
                         ).permitAll()
 
@@ -224,6 +231,8 @@ public class SecurityConfig {
                         .permitAll()
                 )
                 .headers(headers -> headers.frameOptions(frame -> frame.disable())) // required for H2 console
+                // SCRUM-43: unverified users cannot change anything
+                .addFilterAfter(new EmailVerificationFilter(emailVerificationService), AuthorizationFilter.class)
                 .build();
     }
 

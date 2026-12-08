@@ -92,6 +92,13 @@
 
 <div class="container hero">
 
+    <!-- SCRUM-43: unverified users can browse but not change anything -->
+    <div th:if="${currentUserData['email'] != '' and !currentUserData['emailVerified']}"
+         id="verify-email-banner" class="alert alert-warning">
+        Please verify your email address to enrol, submit work and post.
+        <a th:href="@{/verify-email}" href="/verify-email" class="alert-link">Resend the link</a>
+    </div>
+
     <!-- Flash / success message -->
     <div th:if="${msg}" class="alert alert-success alert-dismissible fade show" role="alert">
         <span th:text="${msg}">Success</span>
