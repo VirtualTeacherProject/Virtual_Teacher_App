@@ -25,6 +25,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
@@ -132,6 +133,13 @@ public class EnrollmentMvcController {
         model.addAttribute("isTeacher", isTeacher);
         model.addAttribute("query", query);
         return "courses";
+    }
+
+    /** SCRUM-53: the add and edit course forms may set only these fields (not courseId, teacher or status). */
+    @InitBinder("course")
+    public void allowCourseFields(WebDataBinder binder) {
+        binder.setAllowedFields("title", "description", "topic", "startDate",
+                "passingGrade", "attendanceRequired", "lecturesInOrder");
     }
 
     /** GET /courses/add (TEACHER) */

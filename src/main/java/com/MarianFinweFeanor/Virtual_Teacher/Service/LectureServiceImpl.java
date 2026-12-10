@@ -42,6 +42,7 @@ public class LectureServiceImpl implements LectureService {
 
     @Override
     public Lecture createLectures(Lecture lecture) {
+        lecture.setLectureId(null); // SCRUM-53: create never takes over an existing lecture
         Long courseId = lecture.getCourse().getCourseId();
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new EntityNotFoundException("Course", courseId));

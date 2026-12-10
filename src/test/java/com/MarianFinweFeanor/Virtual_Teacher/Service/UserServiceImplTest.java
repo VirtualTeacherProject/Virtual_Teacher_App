@@ -655,4 +655,99 @@ class UserServiceImplTest {
         assertTrue(result.isEmailVerified());
         verifyNoInteractions(emailVerificationService);
     }
+
+    // --- SCRUM-53: registerUser (public sign-up) -------------------------------
+
+    private User signUp(UserRole role) {
+        User user = new User();
+        user.setEmail("new@test.com");
+        user.setPassword("rawPassword");
+        user.setFirstName("New");
+        user.setLastName("User");
+        user.setRole(role);
+        return user;
+    }
+
+    @Test
+    void registerUser_shouldCreateAnApprovedUnverifiedStudent_andSendTheLink() {
+        User user = signUp(UserRole.STUDENT);
+        when(userRepository.existsByEmail("new@test.com")).thenReturn(false);
+        when(passwordEncoder.encode("rawPassword")).thenReturn("encodedPassword");
+        when(userRepository.save(user)).thenReturn(user);
+
+        User result = userService.registerUser(user);
+
+        assertNull(result.getUserId());
+        assertEquals(UserRole.STUDENT, result.getRole());
+        assertEquals("ACTIVE", result.getStatus());
+        assertTrue(result.isTeacherApproved());
+        assertFalse(result.isEmailVerified());
+        assertEquals("encodedPassword", result.getPassword());
+        verify(emailVerificationService).sendVerification(user);
+    }
+
+    @Test
+    void registerUser_shouldKeepATeacherPendingApproval() {
+        User user = signUp(UserRole.TEACHER);
+        when(userRepository.existsByEmail("new@test.com")).thenReturn(false);
+        when(userRepository.save(user)).thenReturn(user);
+
+        assertFalse(userService.registerUser(user).isTeacherApproved());
+    }
+
+    @Test
+    void registerUser_shouldMakeAStudent_whenNoRoleIsGiven() {
+        User user = signUp(null);
+        when(userRepository.existsByEmail("new@test.com")).thenReturn(false);
+        when(userRepository.save(user)).thenReturn(user);
+
+        assertEquals(UserRole.STUDENT, userService.registerUser(user).getRole());
+    }
+
+    @Test
+    void registerUser_shouldRefuseTheAdminRole() {
+        User user = signUp(UserRole.ADMIN);
+
+        assertThrows(IllegalArgumentException.class, () -> userService.registerUser(user));
+
+        verify(userRepository, never()).save(any());
+        verifyNoInteractions(emailVerificationService);
+    }
+
+    @Test
+    void registerUser_shouldRefuseAnId_soItCannotOverwriteAnExistingAccount() {
+        User user = signUp(UserRole.STUDENT);
+        user.setUserId(1L);
+
+        assertThrows(IllegalArgumentException.class, () -> userService.registerUser(user));
+
+        verify(userRepository, never()).save(any());
+        verify(passwordEncoder, never()).encode(any());
+    }
+
+    @Test
+    void registerUser_shouldRefuseADuplicateEmail() {
+        User user = signUp(UserRole.STUDENT);
+        when(userRepository.existsByEmail("new@test.com")).thenReturn(true);
+
+        assertThrows(EntityDuplicateException.class, () -> userService.registerUser(user));
+
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void registerUser_shouldIgnoreStatusApprovalAndVerificationFromTheRequest() {
+        User user = signUp(UserRole.TEACHER);
+        user.setStatus("PASSIVE");
+        user.setTeacherApproved(true);
+        user.setEmailVerified(true);
+        when(userRepository.existsByEmail("new@test.com")).thenReturn(false);
+        when(userRepository.save(user)).thenReturn(user);
+
+        User result = userService.registerUser(user);
+
+        assertEquals("ACTIVE", result.getStatus());
+        assertFalse(result.isTeacherApproved());
+        assertFalse(result.isEmailVerified());
+    }
 }

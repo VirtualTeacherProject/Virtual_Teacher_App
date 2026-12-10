@@ -855,4 +855,30 @@ class CourseServiceImplTest {
         when(courseRepository.findDistinctTopics()).thenReturn(List.of());
         assertTrue(courseService.getTopicSuggestions().isEmpty());
     }
+
+    // --- SCRUM-53: create never overwrites an existing course ----------------
+
+    @Test
+    void createCourse_shouldClearAnIdFromTheRequest() {
+        course.setCourseId(5L);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(teacher));
+        when(courseRepository.save(course)).thenReturn(course);
+
+        courseService.createCourse(course);
+
+        assertNull(course.getCourseId());
+        verify(courseRepository).save(course);
+    }
+
+    @Test
+    void createCourseAs_shouldClearAnIdFromTheRequest() {
+        course.setCourseId(5L);
+        User caller = user(2L, "caller@test.com", UserRole.TEACHER, true, "ACTIVE");
+        when(userRepository.findByEmail("caller@test.com")).thenReturn(Optional.of(caller));
+        when(courseRepository.save(course)).thenReturn(course);
+
+        courseService.createCourseAs(course, "caller@test.com");
+
+        assertNull(course.getCourseId());
+    }
 }

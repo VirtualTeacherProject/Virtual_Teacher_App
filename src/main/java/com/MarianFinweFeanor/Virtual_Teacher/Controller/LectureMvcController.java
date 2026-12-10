@@ -15,6 +15,7 @@ import org.springframework.ui.Model;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
@@ -77,6 +78,13 @@ public class LectureMvcController {
         model.addAttribute("course", course);
         model.addAttribute("lecture", new Lecture());   // course is attached on submit (server-side)
         return "add-lecture";
+    }
+
+    /** SCRUM-53: the add and edit lecture forms may set only these fields (not lectureId, course or lectureOrder). */
+    @InitBinder("lecture")
+    public void allowLectureFields(WebDataBinder binder) {
+        binder.setAllowedFields("title", "description", "videoUrl", "assignmentFilePath",
+                "assignmentRequired", "live", "liveStart", "meetingUrl");
     }
 
     /** POST /courses/{courseId}/lectures/add-lecture (TEACHER) */

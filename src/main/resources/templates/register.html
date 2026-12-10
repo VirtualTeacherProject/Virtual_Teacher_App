@@ -12,6 +12,11 @@
     <!-- Make sure your controller does: model.addAttribute("user", new User()) -->
     <form method="post" th:action="@{/register}" th:object="${user}" class="col-md-6">
 
+        <!-- SCRUM-53: form-level errors, e.g. a refused role -->
+        <div id="register-errors" class="alert alert-danger" th:if="${#fields.hasGlobalErrors()}">
+            <div th:each="err : ${#fields.globalErrors()}" th:text="${err}"></div>
+        </div>
+
         <div class="mb-3">
             <label class="form-label">Email</label>
             <input class="form-control" th:field="*{email}" maxlength="254" required>

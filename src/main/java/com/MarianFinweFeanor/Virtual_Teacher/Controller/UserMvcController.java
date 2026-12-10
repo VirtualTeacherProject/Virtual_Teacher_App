@@ -19,6 +19,8 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.bind.annotation.InitBinder;
+import org.springframework.web.bind.WebDataBinder;
 
 @Controller
 public class UserMvcController {
@@ -29,6 +31,13 @@ public class UserMvcController {
 
     public UserMvcController(UserService userService) {
         this.userService = userService;
+    }
+
+    /** SCRUM-53: only the fields on the register form can be bound (no userId, status,
+     * teacherApproved or emailVerified); role is checked by UserService.registerUser. */
+    @InitBinder("user")
+    public void allowRegisterFields(WebDataBinder binder) {
+        binder.setAllowedFields("email", "password", "firstName", "lastName", "profilePicture", "role");
     }
 
     @ModelAttribute("user") //factory method
@@ -54,8 +63,8 @@ public class UserMvcController {
         }
 
         try {
-            userService.saveUser(user);
-            // SCRUM-43: saveUser sent the verification link
+            userService.registerUser(user); // SCRUM-53: create-only, STUDENT or TEACHER
+            // SCRUM-43: registerUser sent the verification link
             ra.addFlashAttribute("msg", "Account created! We sent a verification link to "
                     + user.getEmail() + ". You can log in now, but you need to verify your email "
                     + "before you can enrol, submit work or post.");
@@ -63,6 +72,11 @@ public class UserMvcController {
         }
         catch (EntityDuplicateException e) {
             br.rejectValue("email", "duplicate", "Email is already registered.");
+            return "register";
+        }
+
+        catch (IllegalArgumentException e) {   // SCRUM-53: e.g. role=ADMIN
+            br.reject("registerError", e.getMessage());
             return "register";
         }
 

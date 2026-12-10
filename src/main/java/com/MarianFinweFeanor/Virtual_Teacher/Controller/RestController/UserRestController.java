@@ -1,7 +1,9 @@
 package com.MarianFinweFeanor.Virtual_Teacher.Controller.RestController;
 
+import com.MarianFinweFeanor.Virtual_Teacher.Model.RegisterUserRequest;
 import com.MarianFinweFeanor.Virtual_Teacher.exceptions.EntityDuplicateException;
 import com.MarianFinweFeanor.Virtual_Teacher.exceptions.EntityNotFoundException;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -48,11 +50,11 @@ public class UserRestController {
         }
     }
 
-    //Create or Update a user
+    // SCRUM-53: public registration; create only, never update
     @PostMapping
-    public ResponseEntity<?> createUser(@RequestBody User user) {
+    public ResponseEntity<?> createUser(@Valid @RequestBody RegisterUserRequest request) {
         try{
-            User savedUser = userService.saveUser(user);
+            User savedUser = userService.registerUser(request.toNewUser());
             return ResponseEntity.status(HttpStatus.CREATED).body(savedUser);
         }
         catch (EntityDuplicateException e) {

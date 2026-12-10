@@ -41,6 +41,7 @@ public class CourseServiceImpl implements CourseService {
     //  1. Create a New Course
     @Override
     public Course createCourse(Course course) {
+        course.setCourseId(null);  // SCRUM-53: create never overwrites an existing course
         Long teacherId = course.getTeacher().getUserId();
 
         User teacher = userRepository.findById(teacherId)
@@ -57,6 +58,7 @@ public class CourseServiceImpl implements CourseService {
 
     @Override
     public Course createCourseAs(Course course, String creatorEmail) {
+        course.setCourseId(null);  // SCRUM-53: create never overwrites an existing course
         User creator = userRepository.findByEmail(creatorEmail)
                 .orElseThrow(() -> new EntityNotFoundException("User", "email", creatorEmail));
 

@@ -63,4 +63,45 @@ class UserRestControllerTest {
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isNotFound());
     }
+
+    // --- SCRUM-53: POST /api/users is create-only ------------------------------
+
+    private static final String SIGN_UP_JSON = """
+            {"email":"api@test.com","password":"12345678","firstName":"Api","lastName":"User",
+             "role":"%s","userId":1,"status":"PASSIVE","teacherApproved":true}""";
+
+    @Test
+    @WithMockUser
+    void createUser_shouldRegisterWithThePassword_andIgnoreUserIdAndFlags() throws Exception {
+        given(userService.registerUser(org.mockito.ArgumentMatchers.any()))
+                .willAnswer(inv -> inv.getArgument(0));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/users")
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(SIGN_UP_JSON.formatted("TEACHER")))
+                .andExpect(status().isCreated());
+
+        org.mockito.ArgumentCaptor<User> captor = org.mockito.ArgumentCaptor.forClass(User.class);
+        org.mockito.Mockito.verify(userService).registerUser(captor.capture());
+        User bound = captor.getValue();
+        org.junit.jupiter.api.Assertions.assertNull(bound.getUserId());
+        org.junit.jupiter.api.Assertions.assertEquals("12345678", bound.getPassword());   // was dropped before
+        org.junit.jupiter.api.Assertions.assertNull(bound.getStatus());
+        org.junit.jupiter.api.Assertions.assertFalse(bound.isTeacherApproved());
+        org.mockito.Mockito.verify(userService, org.mockito.Mockito.never()).saveUser(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    @WithMockUser
+    void createUser_shouldAnswer400_whenTheRoleIsAdmin() throws Exception {
+        given(userService.registerUser(org.mockito.ArgumentMatchers.any()))
+                .willThrow(new IllegalArgumentException("You can register only as a student or a teacher."));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/users")
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(SIGN_UP_JSON.formatted("ADMIN")))
+                .andExpect(status().isBadRequest());
+    }
 }

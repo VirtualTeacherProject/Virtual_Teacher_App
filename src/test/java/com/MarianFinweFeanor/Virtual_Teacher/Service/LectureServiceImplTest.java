@@ -485,4 +485,19 @@ class LectureServiceImplTest {
 
         assertThrows(EntityNotFoundException.class, () -> lectureService.moveLecture(9L, true));
     }
+
+    // --- SCRUM-53: create never takes over an existing lecture ---------------
+
+    @Test
+    void createLectures_shouldClearAnIdFromTheRequest() {
+        Course managed = new Course();
+        managed.setCourseId(10L);
+        when(courseRepository.findById(10L)).thenReturn(Optional.of(managed));
+        when(lectureRepository.save(lecture)).thenReturn(lecture);
+
+        lectureService.createLectures(lecture);   // setUp gives the lecture id 100
+
+        assertNull(lecture.getLectureId());
+        verify(lectureRepository, never()).findById(any());
+    }
 }

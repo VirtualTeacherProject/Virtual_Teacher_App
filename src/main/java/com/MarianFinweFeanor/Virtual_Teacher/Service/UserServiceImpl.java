@@ -129,6 +129,35 @@ public class UserServiceImpl implements UserService {
         return saved;
     }
 
+    /** SCRUM-53: refuses an id and any role but STUDENT/TEACHER; status, approval and verification are set here. */
+    @Override
+    public User registerUser(User user) {
+        // SCRUM-53: sign-up always creates a new account; an id would turn it into an update
+        if (user.getUserId() != null) {
+            throw new IllegalArgumentException("A new account cannot have an id.");
+        }
+
+        UserRole role = user.getRole() == null ? UserRole.STUDENT : user.getRole();
+        if (role != UserRole.STUDENT && role != UserRole.TEACHER) {
+            throw new IllegalArgumentException("You can register only as a student or a teacher.");
+        }
+
+        if (userRepository.existsByEmail(user.getEmail())) {
+            throw new EntityDuplicateException("User", "email", user.getEmail());
+        }
+
+        // set by the server, never taken from the request
+        user.setRole(role);
+        user.setStatus("ACTIVE");
+        user.setTeacherApproved(role == UserRole.STUDENT);   // teachers wait for admin approval
+        user.setEmailVerified(false);                        // SCRUM-43
+        user.setPassword(passwordEncoder.encode(user.getPassword()));
+
+        User saved = userRepository.save(user);
+        emailVerificationService.sendVerification(saved);   // SCRUM-43
+        return saved;
+    }
+
     @Override
     @Transactional
     public User updateUser(User user) {

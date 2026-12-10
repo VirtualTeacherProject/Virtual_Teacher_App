@@ -13,8 +13,11 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 public interface UserService {
-    // Create or Update a user
+    // Create or Update a user (not used by public endpoints since SCRUM-53)
     User saveUser(User user);
+
+    /** SCRUM-53: public sign-up. Always creates; only STUDENT or TEACHER. */
+    User registerUser(User user);
 
     User findByEmail(String email);
 

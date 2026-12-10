@@ -61,7 +61,7 @@ class UserMvcControllerTest {
     @WithMockUser
     void registerUser_shouldReturnRegisterView_whenDuplicateEmail() throws Exception {
         doThrow(new EntityDuplicateException("duplicate"))
-                .when(userService).saveUser(any());
+                .when(userService).registerUser(any());
 
         mockMvc.perform(post("/register")
                         .with(csrf())
@@ -78,7 +78,7 @@ class UserMvcControllerTest {
     @WithMockUser
     void registerUser_shouldReturnRegisterView_whenDatabaseErrorOccurs() throws Exception {
         doThrow(new DataIntegrityViolationException("db error"))
-                .when(userService).saveUser(any());
+                .when(userService).registerUser(any());
 
         mockMvc.perform(post("/register")
                         .with(csrf())
@@ -91,4 +91,48 @@ class UserMvcControllerTest {
                 .andExpect(model().attributeHasErrors("user"));
     }
 
+    // --- SCRUM-53: the form cannot set an id, status or flags -------------------
+
+    @Test
+    void registerUser_shouldNotBindUserIdStatusOrFlags() throws Exception {
+        mockMvc.perform(post("/register")
+                        .param("firstName", "Eve")
+                        .param("lastName", "Attacker")
+                        .param("email", "eve@test.com")
+                        .param("password", "12345678")
+                        .param("role", "STUDENT")
+                        .param("userId", "1")
+                        .param("status", "PASSIVE")
+                        .param("teacherApproved", "true")
+                        .param("emailVerified", "true"))
+                .andExpect(status().is3xxRedirection());
+
+        org.mockito.ArgumentCaptor<com.MarianFinweFeanor.Virtual_Teacher.Model.User> captor =
+                org.mockito.ArgumentCaptor.forClass(com.MarianFinweFeanor.Virtual_Teacher.Model.User.class);
+        org.mockito.Mockito.verify(userService).registerUser(captor.capture());
+        var bound = captor.getValue();
+        org.junit.jupiter.api.Assertions.assertNull(bound.getUserId());
+        org.junit.jupiter.api.Assertions.assertEquals("ACTIVE", bound.getStatus());   // from prepareUser
+        org.junit.jupiter.api.Assertions.assertFalse(bound.isTeacherApproved());
+        org.junit.jupiter.api.Assertions.assertFalse(bound.isEmailVerified());
+        org.mockito.Mockito.verify(userService, org.mockito.Mockito.never()).saveUser(any());
+    }
+
+    @Test
+    void registerUser_shouldShowTheFormAgain_whenTheRoleIsRefused() throws Exception {
+        doThrow(new IllegalArgumentException("You can register only as a student or a teacher."))
+                .when(userService).registerUser(any());
+
+        mockMvc.perform(post("/register")
+                        .param("firstName", "Eve")
+                        .param("lastName", "Attacker")
+                        .param("email", "eve@test.com")
+                        .param("password", "12345678")
+                        .param("role", "ADMIN"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("register"))
+                .andExpect(model().attributeHasErrors("user"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "You can register only as a student or a teacher.")));
+    }
 }
