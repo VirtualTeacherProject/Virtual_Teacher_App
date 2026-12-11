@@ -8,6 +8,7 @@ import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CoursePrerequisi
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.EnrollmentService;
 import com.MarianFinweFeanor.Virtual_Teacher.exceptions.EntityNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,6 +28,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     private final LectureRepository lectureRepository;
     private final LectureProgressRepository progressRepository;   // SCRUM-51 part B
     private final CoursePrerequisiteService prerequisiteService;  // SCRUM-48
+    private final ApplicationEventPublisher eventPublisher;       // SCRUM-46
 
     @Autowired
     public EnrollmentServiceImpl(EnrollmentRepository enrollmentRepo,
@@ -35,7 +37,8 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                                  LectureRepository lectureRepository,
                                  CourseRepository courseRepo,
                                  LectureProgressRepository progressRepository,
-                                 CoursePrerequisiteService prerequisiteService) {
+                                 CoursePrerequisiteService prerequisiteService,
+                                 ApplicationEventPublisher eventPublisher) {
         this.enrollmentRepo = enrollmentRepo;
         this.userRepo       = userRepo;
         this.courseRepo     = courseRepo;
@@ -43,6 +46,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         this.lectureRepository = lectureRepository;
         this.progressRepository = progressRepository;
         this.prerequisiteService = prerequisiteService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -221,6 +225,9 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         e.setAverageGrade(null);
 
         enrollmentRepo.save(e);
+
+        // SCRUM-46: confirmation email, sent after commit by EnrollmentConfirmationMailer
+        eventPublisher.publishEvent(new EnrollmentCreatedEvent(user.getEmail(), courseId));
     }
 
     @Override

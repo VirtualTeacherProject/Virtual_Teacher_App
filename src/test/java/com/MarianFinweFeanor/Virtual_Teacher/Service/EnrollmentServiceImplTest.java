@@ -50,6 +50,9 @@ class EnrollmentServiceImplTest {
     private com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CoursePrerequisiteService
             prerequisiteService;   // SCRUM-48
 
+    @Mock
+    private org.springframework.context.ApplicationEventPublisher eventPublisher;   // SCRUM-46
+
     @InjectMocks
     private EnrollmentServiceImpl enrollmentService;
 
@@ -154,6 +157,7 @@ class EnrollmentServiceImplTest {
                         == Enrollment.CompletionStatus.IN_PROGRESS
                         && savedEnrollment.getAverageGrade() == null
         ));
+        verify(eventPublisher).publishEvent(new EnrollmentCreatedEvent("student@test.com", 10L));
     }
 
     @Test
@@ -173,6 +177,7 @@ class EnrollmentServiceImplTest {
         verify(userRepo, never()).findByEmail(anyString());
         verify(courseRepo, never()).findById(anyLong());
         verify(enrollmentRepo, never()).save(any(Enrollment.class));
+        verify(eventPublisher, never()).publishEvent(any());
     }
 
     @Test

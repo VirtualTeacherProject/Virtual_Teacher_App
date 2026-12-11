@@ -65,6 +65,8 @@ Course management additionally goes through `CourseAccessService.ensureCanManage
 
 **Email verification (SCRUM-43).** New accounts start with `User.emailVerified = false` and get a one-time link (`/verify-email?token=…`, 24 h, table `user_tokens`). `Config/EmailVerificationFilter`, added to the chain after authorisation, refuses every non-GET/HEAD/OPTIONS request from an unverified user (web → redirect to `/verify-email?required`, `/api/**` → 403 JSON), so new write routes are covered automatically. Mail goes through `MailService`; without `spring.mail.host` (the local default) the email and its link are written to the log, so copy the link from the console when testing. Pre-existing accounts and the seeded admin are verified.
 
+**Enrolment confirmation (SCRUM-46).** `EnrollmentServiceImpl.enroll` publishes an `EnrollmentCreatedEvent`; `Service/EnrollmentConfirmationMailer` handles it `@Async` after the transaction commits (`@TransactionalEventListener`, `@EnableAsync` in `Config/AsyncConfig`) and emails the course details. Mail failures are only logged and never undo the enrolment. Use the same event-after-commit pattern for future notification emails.
+
 **Request binding (SCRUM-53).** Public sign-up goes through `UserService.registerUser` (create-only, STUDENT/TEACHER only). The register, course and lecture forms use `@InitBinder` allow-lists, and `POST /api/users` takes `RegisterUserRequest`. Create services clear incoming ids. When you add a form or create endpoint, add an allow-list or a request object, and never trust ids or roles from the request.
 
 `CustomUserDetailsService` maps `UserRole` to a single `ROLE_<role>` authority and disables accounts whose `status` is not `ACTIVE`.
