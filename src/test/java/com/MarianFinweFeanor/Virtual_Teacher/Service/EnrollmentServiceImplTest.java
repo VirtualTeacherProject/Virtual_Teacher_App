@@ -18,6 +18,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -52,6 +53,9 @@ class EnrollmentServiceImplTest {
 
     @Mock
     private org.springframework.context.ApplicationEventPublisher eventPublisher;   // SCRUM-46
+
+    @Mock
+    private com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CertificateService certificateService;   // SCRUM-47
 
     @InjectMocks
     private EnrollmentServiceImpl enrollmentService;
@@ -419,6 +423,64 @@ class EnrollmentServiceImplTest {
         );
 
         verify(enrollmentRepo).save(enrollment);
+    }
+
+    // --- SCRUM-47: completion date and certificate email ------------------
+
+    private void completeAllLectures(Double average) {
+        when(enrollmentRepo.findByStudent_UserIdAndCourse_CourseId(1L, 10L)).thenReturn(Optional.of(enrollment));
+        when(assignmentRepo.avgGradeForCourse(1L, 10L)).thenReturn(average);
+        when(lectureRepository.countLecturesByCourseId(10L)).thenReturn(5L);
+        when(progressRepository.countCompleted(1L, 10L)).thenReturn(5L);
+    }
+
+    @Test
+    void recalculateProgress_shouldPublishCourseCompleted_whenStudentBecomesEligible() {
+        completeAllLectures(85.0);
+        when(certificateService.isEligible(enrollment)).thenReturn(false, true);
+
+        enrollmentService.recalculateProgress(1L, 10L);
+
+        assertNotNull(enrollment.getCompletedAt());
+        verify(eventPublisher).publishEvent(new com.MarianFinweFeanor.Virtual_Teacher.Service.CourseCompletedEvent(
+                "student@test.com", 10L));
+    }
+
+    @Test
+    void recalculateProgress_shouldNotPublishAgain_whenAlreadyEligible() {
+        completeAllLectures(85.0);
+        LocalDateTime earlier = LocalDateTime.of(2026, 1, 1, 9, 0);
+        enrollment.setCompletedAt(earlier);
+        when(certificateService.isEligible(enrollment)).thenReturn(true, true);
+
+        enrollmentService.recalculateProgress(1L, 10L);
+
+        assertEquals(earlier, enrollment.getCompletedAt());   // date of first completion is kept
+        verify(eventPublisher, never()).publishEvent(any());
+    }
+
+    @Test
+    void recalculateProgress_shouldNotPublish_whenCompletedButFailed() {
+        completeAllLectures(20.0);
+        when(certificateService.isEligible(enrollment)).thenReturn(false, false);
+
+        enrollmentService.recalculateProgress(1L, 10L);
+
+        assertNotNull(enrollment.getCompletedAt());
+        verify(eventPublisher, never()).publishEvent(any());
+    }
+
+    @Test
+    void recalculateProgress_shouldClearCompletedAt_whenNoLongerCompleted() {
+        enrollment.setCompletedAt(LocalDateTime.now());
+        when(enrollmentRepo.findByStudent_UserIdAndCourse_CourseId(1L, 10L)).thenReturn(Optional.of(enrollment));
+        when(lectureRepository.countLecturesByCourseId(10L)).thenReturn(6L);   // a lecture was added
+        when(progressRepository.countCompleted(1L, 10L)).thenReturn(5L);
+
+        enrollmentService.recalculateProgress(1L, 10L);
+
+        assertNull(enrollment.getCompletedAt());
+        assertEquals(Enrollment.CompletionStatus.IN_PROGRESS, enrollment.getCompletionStatus());
     }
 
     @Test

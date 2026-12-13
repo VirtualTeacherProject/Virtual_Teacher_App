@@ -528,6 +528,12 @@
                     <span th:text="${course.passingGrade != null ? course.passingGrade : 50}">50</span>
                 </div>
 
+                <!-- SCRUM-47: certificate for a completed and passed course -->
+                <div class="mt-3" th:if="${certificateAvailable}">
+                    <a class="btn btn-success btn-sm"
+                       th:href="@{|/courses/${course.courseId}/certificate|}">Download certificate (PDF)</a>
+                </div>
+
                 <div class="mt-3" th:if="${enrollment.completionStatus.name() == 'COMPLETED'}">
                     <h3 class="h6">Rate this course</h3>
 

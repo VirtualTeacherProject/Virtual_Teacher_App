@@ -4,6 +4,7 @@ import com.MarianFinweFeanor.Virtual_Teacher.Model.Course;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.Enrollment;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.User;
 import com.MarianFinweFeanor.Virtual_Teacher.Repositories.*;
+import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CertificateService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CoursePrerequisiteService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.EnrollmentService;
 import com.MarianFinweFeanor.Virtual_Teacher.exceptions.EntityNotFoundException;
@@ -29,6 +30,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     private final LectureProgressRepository progressRepository;   // SCRUM-51 part B
     private final CoursePrerequisiteService prerequisiteService;  // SCRUM-48
     private final ApplicationEventPublisher eventPublisher;       // SCRUM-46
+    private final CertificateService certificateService;          // SCRUM-47
 
     @Autowired
     public EnrollmentServiceImpl(EnrollmentRepository enrollmentRepo,
@@ -38,7 +40,8 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                                  CourseRepository courseRepo,
                                  LectureProgressRepository progressRepository,
                                  CoursePrerequisiteService prerequisiteService,
-                                 ApplicationEventPublisher eventPublisher) {
+                                 ApplicationEventPublisher eventPublisher,
+                                 CertificateService certificateService) {
         this.enrollmentRepo = enrollmentRepo;
         this.userRepo       = userRepo;
         this.courseRepo     = courseRepo;
@@ -47,6 +50,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         this.progressRepository = progressRepository;
         this.prerequisiteService = prerequisiteService;
         this.eventPublisher = eventPublisher;
+        this.certificateService = certificateService;
     }
 
     @Override
@@ -93,6 +97,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         Enrollment enrollment = enrollmentRepo.findByStudent_UserIdAndCourse_CourseId
                 (studentUserId, courseId).orElseThrow(() ->
                 new RuntimeException("Enrollment not found"));
+        boolean wasEligibleForCertificate = certificateService.isEligible(enrollment);   // SCRUM-47
 
         // 1) Average grade for course (null if no graded submissions yet)
         Double avg = assignmentRepo.avgGradeForCourse(studentUserId, courseId);
@@ -118,9 +123,22 @@ public class EnrollmentServiceImpl implements EnrollmentService {
             status = Enrollment.CompletionStatus.IN_PROGRESS;
         }
 
+        // SCRUM-47: remember when the course was completed (the certificate's date)
+        if (status == Enrollment.CompletionStatus.COMPLETED) {
+            if (enrollment.getCompletedAt() == null) {
+                enrollment.setCompletedAt(LocalDateTime.now());
+            }
+        } else {
+            enrollment.setCompletedAt(null);
+        }
         enrollment.setCompletionStatus(status);
 
         enrollmentRepo.save(enrollment);
+
+        // SCRUM-47: email the certificate once, when the student first completes and passes
+        if (!wasEligibleForCertificate && certificateService.isEligible(enrollment)) {
+            eventPublisher.publishEvent(new CourseCompletedEvent(enrollment.getStudent().getEmail(), courseId));
+        }
 
     }
 

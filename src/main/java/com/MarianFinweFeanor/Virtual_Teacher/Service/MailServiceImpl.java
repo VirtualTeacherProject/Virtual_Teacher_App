@@ -8,7 +8,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
+import jakarta.mail.MessagingException;
+import jakarta.mail.internet.MimeMessage;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -47,6 +51,31 @@ public class MailServiceImpl implements MailService {
             mailSender.send(message);
             return true;
         } catch (MailException e) {
+            log.warn("Could not send email '{}' to {}: {}", subject, to, e.getMessage());
+            return false;
+        }
+    }
+
+    @Override
+    public boolean sendWithAttachment(String to, String subject, String text,
+                                      String attachmentName, byte[] attachment, String contentType) {
+        if (mailSender == null) {
+            log.info("No mail server configured (spring.mail.host); email not sent.\nTo: {}\nSubject: {}\nAttachment: {} ({} bytes)\n\n{}",
+                    to, subject, attachmentName, attachment.length, text);
+            return true;
+        }
+
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+            helper.setFrom(from);
+            helper.setTo(to);
+            helper.setSubject(subject);
+            helper.setText(text);
+            helper.addAttachment(attachmentName, new ByteArrayResource(attachment), contentType);
+            mailSender.send(message);
+            return true;
+        } catch (MessagingException | MailException e) {
             log.warn("Could not send email '{}' to {}: {}", subject, to, e.getMessage());
             return false;
         }

@@ -99,6 +99,11 @@ public class SecurityConfig {
                         .requestMatchers(new AntPathRequestMatcher("/courses/*/progress"))
                         .hasAnyRole("TEACHER", "ADMIN")
 
+                        // 1e) Course certificate (SCRUM-47): only the logged-in student's own.
+                        //     Must stay above the public GET /courses/** rule below.
+                        .requestMatchers(new AntPathRequestMatcher("/courses/*/certificate", "GET"))
+                        .authenticated()
+
                         // 2) Public: browse courses & lectures (GET only)
                         .requestMatchers(
                                 new AntPathRequestMatcher("/courses", "GET"),

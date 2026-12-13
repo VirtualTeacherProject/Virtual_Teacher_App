@@ -8,6 +8,7 @@ import com.MarianFinweFeanor.Virtual_Teacher.Repositories.EnrollmentRepository;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.CourseServiceImpl;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.StudentAttendanceEntry;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.AttendanceService;
+import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CertificateService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CourseAccessService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CoursePrerequisiteService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CourseResourceService;
@@ -19,6 +20,10 @@ import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.UserService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.UserServiceImpl;
 import com.MarianFinweFeanor.Virtual_Teacher.exceptions.EntityNotFoundException;
 import jakarta.validation.Valid;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -49,6 +54,7 @@ public class EnrollmentMvcController {
     private final ResourceRequestService resourceRequestService; // SCRUM-35
     private final AttendanceService attendanceService;           // SCRUM-29
     private final CoursePrerequisiteService prerequisiteService; // SCRUM-48
+    private final CertificateService certificateService;         // SCRUM-47
 
     public EnrollmentMvcController(UserService userService,
                                    CourseService courseService,
@@ -58,7 +64,8 @@ public class EnrollmentMvcController {
                                    CourseResourceService courseResourceService,
                                    ResourceRequestService resourceRequestService,
                                    AttendanceService attendanceService,
-                                   CoursePrerequisiteService prerequisiteService) {
+                                   CoursePrerequisiteService prerequisiteService,
+                                   CertificateService certificateService) {
         this.userService = userService;
         this.courseService = courseService;
         this.enrollmentService = enrollmentService;
@@ -68,6 +75,7 @@ public class EnrollmentMvcController {
         this.resourceRequestService = resourceRequestService;
         this.attendanceService = attendanceService;
         this.prerequisiteService = prerequisiteService;
+        this.certificateService = certificateService;
     }
 
     // --- List Courses (public) ----------------------------------------------
@@ -313,6 +321,7 @@ public class EnrollmentMvcController {
         model.addAttribute("maxRequestLength", ResourceRequest.MAX_MESSAGE_LENGTH);
 
         model.addAttribute("enrollment", enrollment);
+        model.addAttribute("certificateAvailable", certificateService.isEligible(enrollment));   // SCRUM-47
 
         // SCRUM-29: an enrolled user sees only their own attendance
         List<StudentAttendanceEntry> ownAttendance = attendanceService.getOwnAttendance(enrollment);
@@ -432,12 +441,41 @@ public class EnrollmentMvcController {
         return "redirect:/courses/" + id;
     }
 
+    // --- Certificate (SCRUM-47) ---------------------------------------------
+
+    /** GET /courses/{id}/certificate — PDF for a student who completed and passed the course */
+    @GetMapping("/{id:\\d+}/certificate")
+    @PreAuthorize("isAuthenticated()")
+    public Object downloadCertificate(@PathVariable Long id,
+                                      Principal principal,
+                                      RedirectAttributes ra) {
+        Enrollment enrollment = enrollmentRepository
+                .findByStudent_EmailAndCourse_CourseId(principal.getName(), id)
+                .orElseThrow(() -> new EntityNotFoundException("Enrollment in course", id));
+        if (!certificateService.isEligible(enrollment)) {
+            ra.addFlashAttribute("error", "A certificate is available only after you complete and pass the course.");
+            return "redirect:/courses/" + id;
+        }
+        byte[] pdf = certificateService.renderCertificate(enrollment);
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                        .filename(certificateService.fileName(enrollment)).build().toString())
+                .body(pdf);
+    }
+
     // --- My Courses (authenticated) -----------------------------------------
 
     /** GET /courses/my-courses (authenticated) */
     @GetMapping("/my-courses")
     public String myCourses(Model model, Principal principal) {
         model.addAttribute("enrolledCourses", userService.getEnrolledCourses(principal.getName()));
+        // SCRUM-47: courses with a certificate to download
+        model.addAttribute("certificateCourseIds", enrollmentRepository.findByStudent_Email(principal.getName())
+                .stream()
+                .filter(certificateService::isEligible)
+                .map(e -> e.getCourse().getCourseId())
+                .collect(Collectors.toSet()));
         return "my-courses";
     }
 

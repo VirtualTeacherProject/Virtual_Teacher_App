@@ -16,6 +16,8 @@
            th:text="${c.title}">
             Course Title
         </a>
+        <a th:if="${certificateCourseIds.contains(c.courseId)}"
+           th:href="@{/courses/{id}/certificate(id=${c.courseId})}">(Download certificate)</a>
     </li>
 </ul>
 

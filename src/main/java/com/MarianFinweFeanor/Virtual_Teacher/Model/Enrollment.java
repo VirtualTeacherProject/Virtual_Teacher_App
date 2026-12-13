@@ -42,6 +42,13 @@ public class Enrollment {
     @Column(name = "rated_at")
     private LocalDateTime ratedAt;
 
+    // SCRUM-47: when the course was completed; the date on the certificate
+    @Column(name = "completed_at")
+    private LocalDateTime completedAt;
+
+    public LocalDateTime getCompletedAt() { return completedAt; }
+    public void setCompletedAt(LocalDateTime completedAt) { this.completedAt = completedAt; }
+
     // --- getters/setters (write them or use Lombok @Getter/@Setter) ---
     public Long getEnrollmentId() { return enrollmentId; }
     public void setEnrollmentId(Long enrollmentId) {

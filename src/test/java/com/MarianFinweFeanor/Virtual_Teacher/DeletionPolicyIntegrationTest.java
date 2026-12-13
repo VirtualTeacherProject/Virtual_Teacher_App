@@ -61,7 +61,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @DataJpaTest
 @ActiveProfiles("test")
 @Import({CourseServiceImpl.class, LectureServiceImpl.class, UserServiceImpl.class,
-        EnrollmentServiceImpl.class, ContentCleanupServiceImpl.class,
+        EnrollmentServiceImpl.class, com.MarianFinweFeanor.Virtual_Teacher.Service.CertificateServiceImpl.class, ContentCleanupServiceImpl.class,
         com.MarianFinweFeanor.Virtual_Teacher.Service.CoursePrerequisiteServiceImpl.class,   // SCRUM-48
         com.MarianFinweFeanor.Virtual_Teacher.Service.CourseAccessServiceImpl.class,
         com.MarianFinweFeanor.Virtual_Teacher.Service.EmailVerificationServiceImpl.class,   // SCRUM-43

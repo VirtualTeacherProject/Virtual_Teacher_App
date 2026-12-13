@@ -59,6 +59,7 @@ class CourseTopicSuggestionsMvcTest {
     @MockBean private ResourceRequestService resourceRequestService;
     @MockBean private com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.AttendanceService attendanceService;   // SCRUM-29
     @MockBean private com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CoursePrerequisiteService prerequisiteService;   // SCRUM-48
+    @MockBean private com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CertificateService certificateService;   // SCRUM-47
 
     private User teacher;
     private Course course;

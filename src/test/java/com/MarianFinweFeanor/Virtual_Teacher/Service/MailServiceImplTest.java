@@ -45,4 +45,45 @@ class MailServiceImplTest {
 
         assertTrue(new MailServiceImpl(none, "from@test.com").send("anna@test.com", "S", "B"));
     }
+
+    // --- SCRUM-47: attachments ---------------------------------------------
+
+    @Test
+    void sendWithAttachment_shouldSendAMultipartMessage() throws Exception {
+        JavaMailSender sender = mock(JavaMailSender.class);
+        jakarta.mail.internet.MimeMessage mime =
+                new jakarta.mail.internet.MimeMessage((jakarta.mail.Session) null);
+        when(sender.createMimeMessage()).thenReturn(mime);
+
+        assertTrue(new MailServiceImpl(sender, "from@test.com").sendWithAttachment(
+                "anna@test.com", "Cert", "Body", "c.pdf", new byte[]{1, 2}, "application/pdf"));
+
+        verify(sender).send(mime);
+        assertEquals("Cert", mime.getSubject());
+        assertEquals("anna@test.com", mime.getAllRecipients()[0].toString());
+        mime.saveChanges();
+        var multipart = (jakarta.mail.internet.MimeMultipart) mime.getContent();
+        boolean hasPdf = false;
+        for (int i = 0; i < multipart.getCount(); i++) {
+            hasPdf |= "c.pdf".equals(multipart.getBodyPart(i).getFileName());
+        }
+        assertTrue(hasPdf);
+    }
+
+    @Test
+    void sendWithAttachment_shouldReportFalse_whenTheMailServerFails() {
+        JavaMailSender sender = mock(JavaMailSender.class);
+        when(sender.createMimeMessage()).thenReturn(
+                new jakarta.mail.internet.MimeMessage((jakarta.mail.Session) null));
+        doThrow(new MailSendException("down")).when(sender).send(any(jakarta.mail.internet.MimeMessage.class));
+
+        assertFalse(new MailServiceImpl(sender, "from@test.com").sendWithAttachment(
+                "anna@test.com", "S", "B", "c.pdf", new byte[]{1}, "application/pdf"));
+    }
+
+    @Test
+    void sendWithAttachment_shouldOnlyLog_whenNoMailServerIsConfigured() {
+        assertTrue(new MailServiceImpl((JavaMailSender) null, "from@test.com").sendWithAttachment(
+                "anna@test.com", "S", "B", "c.pdf", new byte[]{1}, "application/pdf"));
+    }
 }
