@@ -1,5 +1,6 @@
 package com.MarianFinweFeanor.Virtual_Teacher;
 
+import com.MarianFinweFeanor.Virtual_Teacher.Service.LectureServiceImpl;
 import com.MarianFinweFeanor.Virtual_Teacher.Controller.RestController.LecturesRestController;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.Course;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.Lecture;
@@ -30,6 +31,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** SCRUM-52: lectures can be changed over the API only by the course's own teacher or an admin. */
@@ -110,5 +112,42 @@ class LecturesRestControllerTest {
         mockMvc.perform(delete("/api/lectures/5").with(csrf())).andExpect(status().isOk());
 
         verify(lectureService).delete(5L);
+    }
+
+    // --- SCRUM-54: invalid lectures answer 400, not 500 ------------------------
+
+    @Test
+    void createLecture_shouldAnswer400_whenTitleIsBlank() throws Exception {
+        mockMvc.perform(post("/api/lectures").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\" \",\"course\":{\"courseId\":1}}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("title")));
+        verify(lectureService, never()).createLectures(any());
+    }
+
+    @Test
+    void createLecture_shouldAnswer400_whenSelfPacedLectureHasNoVideo() throws Exception {
+        given(lectureService.createLectures(any())).willThrow(
+                new IllegalArgumentException(LectureServiceImpl.VIDEO_URL_REQUIRED));
+
+        mockMvc.perform(post("/api/lectures").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"New\",\"course\":{\"courseId\":1}}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(LectureServiceImpl.VIDEO_URL_REQUIRED));
+    }
+
+    @Test
+    void createAndUpdate_shouldAnswer400_whenTheDatabaseRejectsTheLecture() throws Exception {
+        given(lectureService.createLectures(any())).willThrow(
+                new org.springframework.dao.DataIntegrityViolationException("NULL not allowed"));
+        given(lectureService.updateLecture(any(), any())).willThrow(
+                new org.springframework.dao.DataIntegrityViolationException("value too long"));
+
+        mockMvc.perform(post("/api/lectures").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"New\",\"course\":{\"courseId\":1}}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(put("/api/lectures/5").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"New\"}"))
+                .andExpect(status().isBadRequest());
     }
 }

@@ -6,6 +6,7 @@ import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CourseAccessServ
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CourseService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.LectureService;
 import com.MarianFinweFeanor.Virtual_Teacher.exceptions.EntityNotFoundException;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -38,7 +39,7 @@ public class LecturesRestController {
                 org.springframework.http.HttpStatus.NOT_FOUND, String.format("Lecture with id %d not found", id)));
     }
     @PostMapping
-    public Lecture createLecture(@RequestBody Lecture lecture, Principal principal) {
+    public Lecture createLecture(@Valid @RequestBody Lecture lecture, Principal principal) {
         // SCRUM-52: only into a course the caller manages
         Long courseId = lecture.getCourse() == null ? null : lecture.getCourse().getCourseId();
         if (courseId == null) {
@@ -47,24 +48,16 @@ public class LecturesRestController {
         Course course = courseService.getCourseById(courseId)
                 .orElseThrow(() -> new EntityNotFoundException("Course", courseId));
         courseAccessService.ensureCanManageCourse(course, emailOf(principal));
-        try {
-            return lectureService.createLectures(lecture);
-        } catch (Exception e) {
-            throw new ResponseStatusException(
-                    org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR, "Error creating lecture", e);
-        }
+        // SCRUM-54: invalid input (IllegalArgumentException, failed @Valid) answers 400 through
+        // GlobalRestExceptionHandler instead of being turned into a 500 here
+        return lectureService.createLectures(lecture);
 
     }
     @PutMapping("/{id}")
-    public Lecture updateLecture(@PathVariable Long id, @RequestBody Lecture updatedLecture,
+    public Lecture updateLecture(@PathVariable Long id, @Valid @RequestBody Lecture updatedLecture,
                                  Principal principal) {
         ensureCanManageLecture(id, principal);   // SCRUM-52
-        try {
-            return lectureService.updateLecture(id, updatedLecture);
-        } catch (Exception e) {
-            throw new ResponseStatusException(
-                    org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR, "Error updating lecture", e);
-        }
+        return lectureService.updateLecture(id, updatedLecture);   // SCRUM-54: errors via the handler
     }
     @DeleteMapping("/{id}")
     public void deleteLecture(@PathVariable Long id, Principal principal) {
