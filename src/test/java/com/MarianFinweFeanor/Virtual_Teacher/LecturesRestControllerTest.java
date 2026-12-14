@@ -111,4 +111,16 @@ class LecturesRestControllerTest {
 
         verify(lectureService).delete(5L);
     }
+
+    // Audit issue 14: the ResponseStatusException(NOT_FOUND) answered 500 before
+    @Test
+    void getLectureById_shouldAnswer404Json_whenUnknown() throws Exception {
+        given(lectureService.getLecturesById(99L)).willReturn(Optional.empty());
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/lectures/{id}", 99))
+                .andExpect(status().isNotFound())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.status").value(404))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.message")
+                        .value("Lecture with id 99 not found"));
+    }
 }

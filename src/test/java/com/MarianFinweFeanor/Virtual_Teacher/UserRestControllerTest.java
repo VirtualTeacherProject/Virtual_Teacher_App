@@ -104,4 +104,59 @@ class UserRestControllerTest {
                         .content(SIGN_UP_JSON.formatted("ADMIN")))
                 .andExpect(status().isBadRequest());
     }
+
+    // --- Audit issue 14: unknown ids and emails answer 404 JSON, not 500 ----------
+
+    @Test
+    @WithMockUser
+    void getByEmail_shouldReturnUser_whenEmailExists() throws Exception {
+        User user = new User();
+        user.setUserId(7L);
+        user.setEmail("known@test.com");
+        given(userService.findByEmail("known@test.com")).willReturn(user);
+
+        mockMvc.perform(get("/api/users/email/{email}", "known@test.com")
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.userId").value(7))
+                .andExpect(jsonPath("$.email").value("known@test.com"));
+    }
+
+    @Test
+    @WithMockUser
+    void getByEmail_shouldReturn404Json_whenEmailIsUnknown() throws Exception {
+        given(userService.findByEmail("nobody@test.com"))
+                .willThrow(new com.MarianFinweFeanor.Virtual_Teacher.exceptions.EntityNotFoundException("User", "nobody@test.com"));
+
+        mockMvc.perform(get("/api/users/email/{email}", "nobody@test.com")
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.path").value("/api/users/email/nobody@test.com"));
+    }
+
+    @Test
+    @WithMockUser
+    void getAllUsers_shouldReturn404Json_whenTheServiceFindsNothing() throws Exception {
+        // the controller rethrows as ResponseStatusException(NOT_FOUND)
+        given(userService.getAllUsers("x", null, null))
+                .willThrow(new com.MarianFinweFeanor.Virtual_Teacher.exceptions.EntityNotFoundException("User", "x"));
+
+        mockMvc.perform(get("/api/users").param("firstName", "x")
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
+    }
+
+    @Test
+    @WithMockUser
+    void deleteUser_shouldReturn404Json_whenUserIsUnknown() throws Exception {
+        org.mockito.Mockito.doThrow(new com.MarianFinweFeanor.Virtual_Teacher.exceptions.EntityNotFoundException("User", 99L))
+                .when(userService).deleteUserById(99L);
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/users/{id}", 99)
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
+    }
 }

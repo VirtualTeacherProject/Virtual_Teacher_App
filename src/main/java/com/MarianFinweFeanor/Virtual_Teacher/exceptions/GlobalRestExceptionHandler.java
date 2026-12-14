@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.File;
 import java.time.LocalDateTime;
@@ -80,6 +81,19 @@ public class GlobalRestExceptionHandler {
                 ex.getMessage(),
                 request.getRequestURI()
         );
+    }
+
+    // Audit issue 14: controllers throw ResponseStatusException (e.g. 404 for an unknown
+    // id or email). Without this handler the catch-all below turned them into a 500.
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ApiErrorResponse> handleResponseStatus(ResponseStatusException ex,
+                                                                 HttpServletRequest request) {
+        HttpStatus status = HttpStatus.resolve(ex.getStatusCode().value());
+        if (status == null) {
+            status = HttpStatus.INTERNAL_SERVER_ERROR;
+        }
+        String message = ex.getReason() != null ? ex.getReason() : status.getReasonPhrase();
+        return buildErrorResponse(status, message, request.getRequestURI());
     }
 
     @ExceptionHandler(Exception.class)
