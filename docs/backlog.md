@@ -43,11 +43,11 @@ SCRUM-44	Refer a Friend through an emailed registration link	DONE	5d53cb7	Decisi
 ## Partially done
 # Ticket	Description	Status	Evidence	What is missing
 SCRUM-13	Teachers can create courses and upload video lectures	PARTIAL	Controller/EnrollmentMvcController, Controller/LectureMvcController	Video is a URL (Model/Lecture.videoUrl), not an upload — decide which is intended. Course ownership is enforced since SCRUM-52.
-SCRUM-40	Git history should clearly communicate development order, features and contributors	PARTIAL	git log	36 of 157 non-merge commits on main start with a ticket key (all ticket work since c300588 does; docs-only commits use "docs:"); contributors appear under four author names. Ongoing convention; history must not be rewritten.
+SCRUM-40	Git history should clearly communicate development order, features and contributors	PARTIAL	git log	42 of 171 non-merge commits on main start with a ticket key (recounted 2026-12-15; all ticket work since c300588 does; docs-only commits use "docs:", audit fixes "Audit issue <n>:"); contributors appear under four author names. Ongoing convention; history must not be rewritten.
 
 
 ## Remaining — grouped by feature, in proposed order
-All tickets below are NOT STARTED unless marked otherwise: no code, entity, dependency or commit for them exists on main (checked 2026-11-18; SCRUM-53 added 2026-12-08 and done 2026-12-10).
+All tickets below are NOT STARTED unless marked otherwise: no code, entity, dependency or commit for them exists on main (checked 2026-11-18; SCRUM-53 added 2026-12-08 and done 2026-12-10; rechecked 2026-12-15 after SCRUM-44: 11 NOT STARTED, 2 PARTIAL).
 
 ### 0. Security — done (SCRUM-53)
 # Ticket	Description	Status	Evidence / notes
@@ -136,7 +136,7 @@ SCRUM-33	Entrance exam closes automatically when its time expires	NOT STARTED	A 
 Design note (SCRUM-16/17/18/33): design question types to be extensible
 (future: coding questions, AI-graded open-ended answers). Don't implement
 those now — just don't block them.
-Order: SCRUM-48 and its follow-up (done) first; the exam tickets (16/17/18/33) are one large epic and can wait until after the email group.
+Order: SCRUM-48 and its follow-up (done) first; the exam tickets (16/17/18/33) are one large epic; the email group is finished (2026-12-15), so they are the next large piece of work.
 
 ### 8. Email (needs an email provider)
 # Ticket	Description	Status	Evidence / notes
