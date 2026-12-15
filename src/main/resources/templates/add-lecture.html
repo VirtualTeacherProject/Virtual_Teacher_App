@@ -31,13 +31,19 @@
         </div>
 
         <div class="mb-3">
-            <label class="form-label">Video URL</label>
-            <input class="form-control" th:field="*{videoUrl}" maxlength="500" required>
+            <label class="form-label" for="videoUrl">Video URL</label>
+            <input class="form-control" id="videoUrl" th:field="*{videoUrl}" maxlength="500">
+            <div class="form-text">
+                Required for self-paced lectures. For a live session it is optional: add the recording
+                here after the session.
+            </div>
+            <div class="text-danger small" th:if="${#fields.hasErrors('videoUrl')}" th:errors="*{videoUrl}"></div>
         </div>
 
         <div class="mb-3">
             <label class="form-label">Assignment File Path (optional)</label>
-            <input class="form-control" th:field="*{assignmentFilePath}">
+            <input class="form-control" th:field="*{assignmentFilePath}" maxlength="500">
+            <div class="text-danger small" th:if="${#fields.hasErrors('assignmentFilePath')}" th:errors="*{assignmentFilePath}"></div>
         </div>
 
         <!-- SCRUM-51 part B -->
@@ -81,5 +87,16 @@
     </form>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // SCRUM-54: the video URL is required only for self-paced lectures
+    (function () {
+        const live = document.getElementById('live');
+        const video = document.getElementById('videoUrl');
+        if (!live || !video) return;
+        const sync = () => { video.required = !live.checked; };
+        live.addEventListener('change', sync);
+        sync();
+    })();
+</script>
 </body>
 </html>

@@ -19,6 +19,7 @@ import java.util.Optional;
 public class LectureServiceImpl implements LectureService {
 
     public static final String LIVE_START_REQUIRED = "A live session needs a start date and time";
+    public static final String VIDEO_URL_REQUIRED = "A self-paced lecture needs a video URL";   // SCRUM-54
 
     private final LectureRepository lectureRepository;
     private final CourseRepository courseRepository;
@@ -160,6 +161,15 @@ public class LectureServiceImpl implements LectureService {
      * has neither a start time nor a meeting link.
      */
     private static void normaliseLiveSession(Lecture lecture) {
+        // SCRUM-54: blank optional fields are stored as null; description stays NOT NULL
+        lecture.setVideoUrl(blankToNull(lecture.getVideoUrl()));
+        lecture.setAssignmentFilePath(blankToNull(lecture.getAssignmentFilePath()));
+        if (lecture.getDescription() == null) {
+            lecture.setDescription("");
+        }
+        if (!lecture.isLive() && lecture.getVideoUrl() == null) {
+            throw new IllegalArgumentException(VIDEO_URL_REQUIRED);
+        }
         if (lecture.getMeetingUrl() != null && lecture.getMeetingUrl().isBlank()) {
             lecture.setMeetingUrl(null);
         }
@@ -169,5 +179,14 @@ public class LectureServiceImpl implements LectureService {
         } else if (lecture.getLiveStart() == null) {
             throw new IllegalArgumentException(LIVE_START_REQUIRED);
         }
+    }
+
+    /** SCRUM-54: true when a self-paced lecture is missing its video (live lectures may have none). */
+    public static boolean missingRequiredVideo(Lecture lecture) {
+        return !lecture.isLive() && blankToNull(lecture.getVideoUrl()) == null;
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 }

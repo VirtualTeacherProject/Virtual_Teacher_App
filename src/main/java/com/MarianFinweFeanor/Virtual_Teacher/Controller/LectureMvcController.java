@@ -408,5 +408,9 @@ public class LectureMvcController {
         if (lecture.isLive() && lecture.getLiveStart() == null && !br.hasFieldErrors("liveStart")) {
             br.rejectValue("liveStart", "required", LectureServiceImpl.LIVE_START_REQUIRED);
         }
+        // SCRUM-54: only live lectures may be saved without a video
+        if (LectureServiceImpl.missingRequiredVideo(lecture) && !br.hasFieldErrors("videoUrl")) {
+            br.rejectValue("videoUrl", "required", LectureServiceImpl.VIDEO_URL_REQUIRED);
+        }
     }
 }

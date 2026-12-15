@@ -96,6 +96,27 @@ public class GlobalRestExceptionHandler {
         return buildErrorResponse(status, message, request.getRequestURI());
     }
 
+    // SCRUM-54: a request body that fails @Valid
+    @ExceptionHandler(org.springframework.web.bind.MethodArgumentNotValidException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidBody(
+            org.springframework.web.bind.MethodArgumentNotValidException ex, HttpServletRequest request) {
+        String message = ex.getBindingResult().getFieldErrors().stream()
+                .map(e -> e.getField() + ": " + e.getDefaultMessage())
+                .sorted()
+                .collect(java.util.stream.Collectors.joining("; "));
+        return buildErrorResponse(HttpStatus.BAD_REQUEST,
+                message.isEmpty() ? "Invalid request" : message, request.getRequestURI());
+    }
+
+    // SCRUM-54: safety net for a database constraint the validation did not catch
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    public ResponseEntity<ApiErrorResponse> handleDataIntegrity(
+            org.springframework.dao.DataIntegrityViolationException ex, HttpServletRequest request) {
+        return buildErrorResponse(HttpStatus.BAD_REQUEST,
+                "The data could not be saved: a required value is missing or too long",
+                request.getRequestURI());
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiErrorResponse> handleGeneric(Exception ex,
                                                           HttpServletRequest request) {

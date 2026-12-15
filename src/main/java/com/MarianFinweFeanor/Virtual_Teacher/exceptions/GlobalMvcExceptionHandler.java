@@ -56,6 +56,16 @@ public class GlobalMvcExceptionHandler {
         return "errors/500";
     }
 
+    // SCRUM-54: safety net for a database constraint the form validation did not catch
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public String handleDataIntegrity(Exception ex, Model model) {
+        model.addAttribute("status", 400);
+        model.addAttribute("error", "Bad Request");
+        model.addAttribute("message", "The data could not be saved: a required value is missing or too long.");
+        return "errors/400";
+    }
+
     @ExceptionHandler(Exception.class)
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public String handleGeneric(Exception ex, Model model) {

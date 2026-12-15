@@ -329,6 +329,7 @@ class LectureServiceImplTest {
         Lecture updated = new Lecture();
         updated.setLiveStart(java.time.LocalDateTime.of(2026, 12, 2, 9, 30));
         updated.setMeetingUrl("https://meet.example.com/xyz");
+        updated.setVideoUrl("https://video.example.com/1");   // SCRUM-54: self-paced needs a video
         when(lectureRepository.findById(100L)).thenReturn(Optional.of(lecture));
         when(lectureRepository.save(lecture)).thenReturn(lecture);
 
@@ -409,6 +410,7 @@ class LectureServiceImplTest {
     @Test
     void updateLecture_shouldRecalculateTheCourse_whenTheAssignmentFlagChanges() {
         Lecture updated = new Lecture();
+        updated.setVideoUrl("https://video.example.com/1");   // SCRUM-54
         updated.setAssignmentRequired(true);
         when(lectureRepository.findById(100L)).thenReturn(Optional.of(lecture));
         when(lectureRepository.save(lecture)).thenReturn(lecture);
@@ -424,7 +426,9 @@ class LectureServiceImplTest {
         when(lectureRepository.findById(100L)).thenReturn(Optional.of(lecture));
         when(lectureRepository.save(lecture)).thenReturn(lecture);
 
-        lectureService.updateLecture(100L, new Lecture());
+        Lecture updated = new Lecture();
+        updated.setVideoUrl("https://video.example.com/1");   // SCRUM-54
+        lectureService.updateLecture(100L, updated);
 
         verify(enrollmentService, never()).recalculateProgressForCourse(any());
     }
@@ -499,5 +503,69 @@ class LectureServiceImplTest {
 
         assertNull(lecture.getLectureId());
         verify(lectureRepository, never()).findById(any());
+    }
+
+    // --- SCRUM-54: optional video for live lectures, blank fields stored as null ---
+
+    private Lecture selfPaced(String video) {
+        Lecture l = new Lecture();
+        l.setTitle("Intro");
+        l.setVideoUrl(video);
+        l.setCourse(course);
+        return l;
+    }
+
+    @Test
+    void createLectures_shouldRejectSelfPacedLectureWithoutVideo() {
+        when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
+        for (String blank : new String[]{null, "", "   "}) {
+            IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                    () -> lectureService.createLectures(selfPaced(blank)));
+            assertEquals(LectureServiceImpl.VIDEO_URL_REQUIRED, ex.getMessage());
+        }
+        verify(lectureRepository, never()).save(any());
+    }
+
+    @Test
+    void createLectures_shouldAllowLiveLectureWithoutVideo_andStoreBlanksAsNull() {
+        Lecture live = selfPaced("  ");
+        live.setLive(true);
+        live.setLiveStart(java.time.LocalDateTime.of(2026, 12, 20, 10, 0));
+        live.setAssignmentFilePath("");
+        live.setDescription(null);
+        when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
+        when(lectureRepository.save(live)).thenReturn(live);
+
+        lectureService.createLectures(live);
+
+        assertNull(live.getVideoUrl());
+        assertNull(live.getAssignmentFilePath());
+        assertEquals("", live.getDescription());   // the column stays NOT NULL
+    }
+
+    @Test
+    void updateLecture_shouldLetALiveLectureGetItsRecordingLater() {
+        lecture.setLive(true);
+        lecture.setLiveStart(java.time.LocalDateTime.of(2026, 12, 1, 9, 30));
+        lecture.setVideoUrl(null);
+        Lecture updated = new Lecture();
+        updated.setLive(true);
+        updated.setLiveStart(java.time.LocalDateTime.of(2026, 12, 1, 9, 30));
+        updated.setVideoUrl("  https://video.example.com/recording  ");
+        when(lectureRepository.findById(100L)).thenReturn(Optional.of(lecture));
+        when(lectureRepository.save(lecture)).thenReturn(lecture);
+
+        Lecture result = lectureService.updateLecture(100L, updated);
+
+        assertEquals("https://video.example.com/recording", result.getVideoUrl());
+    }
+
+    @Test
+    void missingRequiredVideo_shouldOnlyApplyToSelfPacedLectures() {
+        assertTrue(LectureServiceImpl.missingRequiredVideo(selfPaced(" ")));
+        assertFalse(LectureServiceImpl.missingRequiredVideo(selfPaced("https://v")));
+        Lecture live = selfPaced(null);
+        live.setLive(true);
+        assertFalse(LectureServiceImpl.missingRequiredVideo(live));
     }
 }

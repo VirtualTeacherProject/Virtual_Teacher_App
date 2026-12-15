@@ -2,6 +2,7 @@ package com.MarianFinweFeanor.Virtual_Teacher.Model;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -18,6 +19,7 @@ public class    Lecture {
     @Column(name = "lecture_id")
     private Long lectureId;
 
+    @NotBlank(message = "A lecture needs a title")   // SCRUM-54
     @Size(max = 120)     // DB column size
     @Column(name="title",nullable = false, length = 120)
     private String title;
@@ -27,10 +29,13 @@ public class    Lecture {
     private String description;
 
     @Size(max = 500)
-    @Column(name="video_url",nullable = false, length = 500)
+    /** SCRUM-54: required for self-paced lectures; for a live lecture optional (e.g. the recording). */
+    @Column(name="video_url", length = 500)
     private String videoUrl;
 
-    @Column(name="assignment_file_path",nullable = false, length = 50)
+    /** SCRUM-54: optional; assignmentRequired decides whether the lecture has an assignment. */
+    @Size(max = 500)
+    @Column(name="assignment_file_path", length = 500)
     private String assignmentFilePath;
 
     @ManyToOne

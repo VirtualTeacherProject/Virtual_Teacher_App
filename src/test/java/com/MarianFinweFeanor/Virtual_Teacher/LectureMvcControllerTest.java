@@ -610,4 +610,84 @@ class LectureMvcControllerTest {
 
         verify(lectureService, never()).moveLecture(any(), anyBoolean());
     }
+
+    // --- SCRUM-54: video optional only for live lectures --------------------------
+
+    @Test
+    @WithMockUser(username = TEACHER, roles = "TEACHER")
+    void addLecture_shouldShowFormError_whenSelfPacedLectureHasNoVideo() throws Exception {
+        approvedTeacher();
+
+        mockMvc.perform(post("/courses/1/lectures/add-lecture").principal(TEACHER_PRINCIPAL)
+                        .param("title", "Intro")
+                        .param("description", "d"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("add-lecture"))
+                .andExpect(model().attributeHasFieldErrors("lecture", "videoUrl"))
+                .andExpect(content().string(containsString("A self-paced lecture needs a video URL")));
+
+        verify(lectureService, never()).createLectures(any());
+    }
+
+    @Test
+    @WithMockUser(username = TEACHER, roles = "TEACHER")
+    void addLecture_shouldSaveLiveLectureWithoutVideoOrAssignmentPath() throws Exception {
+        approvedTeacher();
+
+        mockMvc.perform(post("/courses/1/lectures/add-lecture").principal(TEACHER_PRINCIPAL)
+                        .param("title", "Live Q&A")
+                        .param("live", "true")
+                        .param("liveStart", "2026-12-20T10:00"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/courses/1/lectures"));
+
+        verify(lectureService).createLectures(any());
+    }
+
+    @Test
+    @WithMockUser(username = TEACHER, roles = "TEACHER")
+    void addLecture_shouldShowFormErrors_forBlankTitleAndTooLongAssignmentPath() throws Exception {
+        approvedTeacher();
+
+        mockMvc.perform(post("/courses/1/lectures/add-lecture").principal(TEACHER_PRINCIPAL)
+                        .param("title", " ")
+                        .param("videoUrl", VIDEO_URL)
+                        .param("assignmentFilePath", "x".repeat(501)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("add-lecture"))
+                .andExpect(model().attributeHasFieldErrors("lecture", "title", "assignmentFilePath"));
+
+        verify(lectureService, never()).createLectures(any());
+    }
+
+    @Test
+    @WithMockUser(username = TEACHER, roles = "TEACHER")
+    void editLecture_shouldShowFormError_whenSwitchingToSelfPacedWithoutVideo() throws Exception {
+        approvedTeacher();
+
+        mockMvc.perform(post("/courses/1/lectures/5/edit").principal(TEACHER_PRINCIPAL)
+                        .param("title", "Intro")
+                        .param("videoUrl", ""))
+                .andExpect(status().isOk())
+                .andExpect(view().name("edit-lecture"))
+                .andExpect(model().attributeHasFieldErrors("lecture", "videoUrl"));
+
+        verify(lectureService, never()).updateLecture(any(), any());
+    }
+
+    @Test
+    @WithMockUser(username = TEACHER, roles = "TEACHER")
+    void editLecture_shouldSaveRecordingLinkOfLiveLecture() throws Exception {
+        approvedTeacher();
+
+        mockMvc.perform(post("/courses/1/lectures/5/edit").principal(TEACHER_PRINCIPAL)
+                        .param("title", "Live Q&A")
+                        .param("live", "true")
+                        .param("liveStart", "2026-12-20T10:00")
+                        .param("videoUrl", "https://video.example.com/recording"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/courses/1/lectures/5"));
+
+        verify(lectureService).updateLecture(org.mockito.ArgumentMatchers.eq(5L), any());
+    }
 }
