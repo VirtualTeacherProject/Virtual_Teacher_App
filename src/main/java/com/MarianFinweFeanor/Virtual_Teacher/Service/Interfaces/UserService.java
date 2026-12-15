@@ -19,6 +19,13 @@ public interface UserService {
     /** SCRUM-53: public sign-up. Always creates; only STUDENT or TEACHER. */
     User registerUser(User user);
 
+    /**
+     * SCRUM-44: sign-up through a friend's invitation link. With an open invitation the
+     * inviter is credited; if the account uses the invited address, the email counts as
+     * verified and no verification link is sent. An unknown or expired token is ignored.
+     */
+    User registerUser(User user, String referralToken);
+
     User findByEmail(String email);
 
     User updateUser(User user);

@@ -216,4 +216,24 @@ class SecurityRulesTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrlPattern("**/login"));
     }
+
+    // --- SCRUM-44: refer a friend ---------------------------------------------------
+
+    @Test
+    void referrals_shouldRedirectAnonymousVisitorToLogin() throws Exception {
+        mockMvc.perform(get("/referrals"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/login"));
+        mockMvc.perform(post("/referrals").param("friendEmail", "fred@test.com"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/login"));
+    }
+
+    @Test
+    void invitationLink_shouldBeOpenToAnonymousVisitors_evenWhenItIsUnknown() throws Exception {
+        mockMvc.perform(get("/register").param("ref", "no-such-invitation"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.model()
+                        .attributeExists("inviteError"));
+    }
 }

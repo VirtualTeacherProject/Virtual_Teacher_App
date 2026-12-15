@@ -5,6 +5,7 @@ import com.MarianFinweFeanor.Virtual_Teacher.Model.UserRole;
 import com.MarianFinweFeanor.Virtual_Teacher.Repositories.CourseRepository;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.ContentCleanupService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.EmailVerificationService;
+import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.ReferralService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.EnrollmentService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.UserService;
 import com.MarianFinweFeanor.Virtual_Teacher.exceptions.EntityDuplicateException;
@@ -16,6 +17,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import com.MarianFinweFeanor.Virtual_Teacher.Model.Referral;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.User;
 import com.MarianFinweFeanor.Virtual_Teacher.Repositories.UserRepository;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,6 +37,7 @@ public class UserServiceImpl implements UserService {
     private final CourseRepository courseRepository;
     private final ContentCleanupService contentCleanupService;
     private final EmailVerificationService emailVerificationService;   // SCRUM-43
+    private final ReferralService referralService;                     // SCRUM-44
 
     private static final Sort USER_SORT = Sort.by("lastName", "firstName", "email");
 
@@ -44,13 +47,15 @@ public class UserServiceImpl implements UserService {
                            PasswordEncoder passwordEncoder,
                            CourseRepository courseRepository,
                            ContentCleanupService contentCleanupService,
-                           EmailVerificationService emailVerificationService) {
+                           EmailVerificationService emailVerificationService,
+                           ReferralService referralService) {
         this.userRepository = userRepo;
         this.enrollmentService = enrollmentService;
         this.passwordEncoder = passwordEncoder;
         this.courseRepository = courseRepository;
         this.contentCleanupService = contentCleanupService;
         this.emailVerificationService = emailVerificationService;
+        this.referralService = referralService;
     }
 
 //    @Override
@@ -132,6 +137,11 @@ public class UserServiceImpl implements UserService {
     /** SCRUM-53: refuses an id and any role but STUDENT/TEACHER; status, approval and verification are set here. */
     @Override
     public User registerUser(User user) {
+        return registerUser(user, null);
+    }
+
+    @Override
+    public User registerUser(User user, String referralToken) {
         // SCRUM-53: sign-up always creates a new account; an id would turn it into an update
         if (user.getUserId() != null) {
             throw new IllegalArgumentException("A new account cannot have an id.");
@@ -150,11 +160,19 @@ public class UserServiceImpl implements UserService {
         user.setRole(role);
         user.setStatus("ACTIVE");
         user.setTeacherApproved(role == UserRole.STUDENT);   // teachers wait for admin approval
-        user.setEmailVerified(false);                        // SCRUM-43
+        // SCRUM-44: opening the invitation proved the friend reads the invited inbox
+        Optional<Referral> invitation = referralService.findOpenInvite(referralToken);
+        boolean invitedAddress = invitation
+                .map(r -> user.getEmail() != null && r.getInvitedEmail().equalsIgnoreCase(user.getEmail().trim()))
+                .orElse(false);
+        user.setEmailVerified(invitedAddress);               // SCRUM-43
         user.setPassword(passwordEncoder.encode(user.getPassword()));
 
         User saved = userRepository.save(user);
-        emailVerificationService.sendVerification(saved);   // SCRUM-43
+        invitation.ifPresent(r -> referralService.markJoined(r, saved));
+        if (!invitedAddress) {
+            emailVerificationService.sendVerification(saved);   // SCRUM-43
+        }
         return saved;
     }
 

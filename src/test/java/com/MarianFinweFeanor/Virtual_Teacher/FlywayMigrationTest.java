@@ -29,7 +29,7 @@ class FlywayMigrationTest {
     private static final List<String> TABLES = List.of(
             "USERS", "COURSES", "LECTURES", "ENROLLMENTS",
             "ASSIGNMENTS", "LECTURE_COMMENTS", "LECTURE_NOTES", "COURSE_RESOURCES", "RESOURCE_REQUESTS",
-            "LECTURE_ATTENDANCE", "LECTURE_PROGRESS", "COURSE_PREREQUISITES", "USER_TOKENS");
+            "LECTURE_ATTENDANCE", "LECTURE_PROGRESS", "COURSE_PREREQUISITES", "USER_TOKENS", "REFERRALS");
 
     private DataSource dataSource;
     private JdbcTemplate jdbc;
@@ -129,6 +129,14 @@ class FlywayMigrationTest {
         jdbc.update(token);
         assertThat(jdbc.queryForObject("select used_at from user_tokens", java.sql.Timestamp.class)).isNull();
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.update(token))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+
+        // SCRUM-44 (V13): invitations, unique by token, not joined yet
+        String referral = "insert into referrals (inviter_id, invited_email, token, created_at, expires_at) "
+                + "values ((select user_id from users), 'friend@test.com', 'ref', current_timestamp, current_timestamp)";
+        jdbc.update(referral);
+        assertThat(jdbc.queryForObject("select joined_user_id from referrals", Long.class)).isNull();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.update(referral))
                 .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
     }
 

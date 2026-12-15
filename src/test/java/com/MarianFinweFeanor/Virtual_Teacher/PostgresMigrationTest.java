@@ -197,6 +197,18 @@ class PostgresMigrationTest {
         teacher.setEmailVerified(true);
         em.merge(teacher);
 
+        com.MarianFinweFeanor.Virtual_Teacher.Model.Referral referral =
+                new com.MarianFinweFeanor.Virtual_Teacher.Model.Referral();   // SCRUM-44 (V13)
+        referral.setInviter(teacher);
+        referral.setInvitedEmail("friend@test.com");
+        referral.setToken("ref");
+        referral.setMessage("Join me!");
+        referral.setCreatedAt(LocalDateTime.of(2026, 12, 14, 12, 0));
+        referral.setExpiresAt(LocalDateTime.of(2026, 12, 21, 12, 0));
+        referral.setJoinedAt(LocalDateTime.of(2026, 12, 15, 9, 0));
+        referral.setJoinedUser(teacher);
+        em.persist(referral);
+
         em.flush();
         em.clear();
 
@@ -229,5 +241,10 @@ class PostgresMigrationTest {
         assertThat(storedToken.getToken()).isEqualTo("abc");
         assertThat(storedToken.getUsedAt()).isNull();
         assertThat(em.find(User.class, teacher.getUserId()).isEmailVerified()).isTrue();
+        com.MarianFinweFeanor.Virtual_Teacher.Model.Referral storedReferral =
+                em.find(com.MarianFinweFeanor.Virtual_Teacher.Model.Referral.class, referral.getReferralId());
+        assertThat(storedReferral.getMessage()).isEqualTo("Join me!");
+        assertThat(storedReferral.getJoinedUser().getUserId()).isEqualTo(teacher.getUserId());
+        assertThat(storedReferral.isJoined()).isTrue();
     }
 }

@@ -13,6 +13,8 @@ import java.util.Optional;
 public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificationExecutor<User> {
     boolean existsByEmail(String email);
 
+    boolean existsByEmailIgnoreCase(String email);   // SCRUM-44
+
     Optional<User> findByEmail(String email);
 
     List<User> findByRole(UserRole student);

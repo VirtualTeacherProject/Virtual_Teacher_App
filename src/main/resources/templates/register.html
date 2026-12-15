@@ -17,6 +17,17 @@
             <div th:each="err : ${#fields.globalErrors()}" th:text="${err}"></div>
         </div>
 
+        <!-- SCRUM-44: registering through a friend's invitation -->
+        <div id="invited-by" class="alert alert-info" th:if="${invitedBy}">
+            <strong th:text="${invitedBy}">A friend</strong> invited you to Virtual Teacher.
+            Register with <strong th:text="${invitedEmail}">friend@example.com</strong> and your email
+            address is confirmed right away.
+        </div>
+        <div id="invite-error" class="alert alert-warning" th:if="${inviteError}" th:text="${inviteError}">
+            This invitation link has expired.
+        </div>
+        <input type="hidden" name="ref" th:if="${ref}" th:value="${ref}">
+
         <div class="mb-3">
             <label class="form-label">Email</label>
             <input class="form-control" th:field="*{email}" maxlength="254" required>

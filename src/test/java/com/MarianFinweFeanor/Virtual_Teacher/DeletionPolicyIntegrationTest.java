@@ -65,6 +65,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
         com.MarianFinweFeanor.Virtual_Teacher.Service.CoursePrerequisiteServiceImpl.class,   // SCRUM-48
         com.MarianFinweFeanor.Virtual_Teacher.Service.CourseAccessServiceImpl.class,
         com.MarianFinweFeanor.Virtual_Teacher.Service.EmailVerificationServiceImpl.class,   // SCRUM-43
+        com.MarianFinweFeanor.Virtual_Teacher.Service.ReferralServiceImpl.class,            // SCRUM-44
         com.MarianFinweFeanor.Virtual_Teacher.Service.MailServiceImpl.class})
 @TestPropertySource(properties = "app.upload.dir=target/test-uploads")
 class DeletionPolicyIntegrationTest {
@@ -86,6 +87,7 @@ class DeletionPolicyIntegrationTest {
     @Autowired private ResourceRequestRepository requestRepository;
     @Autowired private LectureAttendanceRepository attendanceRepository;
     @Autowired private com.MarianFinweFeanor.Virtual_Teacher.Repositories.UserTokenRepository userTokenRepository;   // SCRUM-43
+    @Autowired private com.MarianFinweFeanor.Virtual_Teacher.Repositories.ReferralRepository referralRepository;     // SCRUM-44
     @Autowired private com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.EmailVerificationService emailVerificationService;
 
     @MockBean private PasswordEncoder passwordEncoder;
@@ -269,6 +271,44 @@ class DeletionPolicyIntegrationTest {
 
         assertThat(userTokenRepository.findByUser_UserId(anna.getUserId())).isEmpty();
         assertThat(userTokenRepository.findByUser_UserId(boris.getUserId())).hasSize(1);
+    }
+
+    @Test
+    void deletingAUser_shouldRemoveTheInvitationsTheySent_andKeepTheOneTheyJoinedThrough() {
+        // SCRUM-44: anna invited someone and boris; boris joined through anna's invitation
+        com.MarianFinweFeanor.Virtual_Teacher.Model.Referral open = referral(anna, "someone@test.com", null);
+        com.MarianFinweFeanor.Virtual_Teacher.Model.Referral joined = referral(anna, "boris@test.com", boris);
+        com.MarianFinweFeanor.Virtual_Teacher.Model.Referral borisInvite = referral(boris, "else@test.com", null);
+        flushAndClear();
+
+        userService.deleteUserById(boris.getUserId());
+        flushAndClear();
+
+        assertThat(referralRepository.findById(borisInvite.getReferralId())).isEmpty();
+        com.MarianFinweFeanor.Virtual_Teacher.Model.Referral kept =
+                referralRepository.findById(joined.getReferralId()).orElseThrow();
+        assertThat(kept.getJoinedUser()).isNull();
+        assertThat(kept.isJoined()).isTrue();
+
+        userService.deleteUserById(anna.getUserId());
+        flushAndClear();
+
+        assertThat(referralRepository.count()).isZero();
+        assertThat(open.getReferralId()).isNotNull();
+    }
+
+    private com.MarianFinweFeanor.Virtual_Teacher.Model.Referral referral(User inviter, String email, User joinedUser) {
+        com.MarianFinweFeanor.Virtual_Teacher.Model.Referral r = new com.MarianFinweFeanor.Virtual_Teacher.Model.Referral();
+        r.setInviter(inviter);
+        r.setInvitedEmail(email);
+        r.setToken("token-" + email);
+        r.setCreatedAt(LocalDateTime.now());
+        r.setExpiresAt(LocalDateTime.now().plusDays(7));
+        if (joinedUser != null) {
+            r.setJoinedUser(joinedUser);
+            r.setJoinedAt(LocalDateTime.now());
+        }
+        return em.persist(r);
     }
 
     @Test

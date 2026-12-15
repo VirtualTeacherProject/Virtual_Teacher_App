@@ -61,6 +61,9 @@ class ContentCleanupServiceImplTest {
     @Mock
     private com.MarianFinweFeanor.Virtual_Teacher.Repositories.UserTokenRepository userTokenRepository;   // SCRUM-43
 
+    @Mock
+    private com.MarianFinweFeanor.Virtual_Teacher.Repositories.ReferralRepository referralRepository;   // SCRUM-44
+
     @TempDir
     Path uploadDir;
 
@@ -75,7 +78,7 @@ class ContentCleanupServiceImplTest {
                 assignmentRepository, lectureCommentRepository, lectureNoteRepository,
                 courseResourceRepository, resourceRequestRepository, lectureAttendanceRepository,
                 lectureProgressRepository, coursePrerequisiteRepository, userTokenRepository,
-                uploadDir.toString());
+                referralRepository, uploadDir.toString());
     }
 
     private Assignment submission(Path file) {
@@ -242,5 +245,23 @@ class ContentCleanupServiceImplTest {
         assertDoesNotThrow(() -> cleanupService.deleteLectureContent(100L));
 
         verify(assignmentRepository).deleteAll(submissions);
+    }
+
+    @Test
+    void deleteUserContent_shouldDeleteTheUsersInvitations_andUnlinkTheOneTheyJoinedThrough() {
+        // SCRUM-44
+        var sent = List.of(new com.MarianFinweFeanor.Virtual_Teacher.Model.Referral());
+        var joinedThrough = new com.MarianFinweFeanor.Virtual_Teacher.Model.Referral();
+        joinedThrough.setJoinedUser(new com.MarianFinweFeanor.Virtual_Teacher.Model.User());
+        joinedThrough.setJoinedAt(java.time.LocalDateTime.of(2026, 12, 14, 10, 0));
+        when(referralRepository.findByInviter_UserId(1L)).thenReturn(sent);
+        when(referralRepository.findByJoinedUser_UserId(1L)).thenReturn(List.of(joinedThrough));
+
+        cleanupService.deleteUserContent(1L);
+
+        verify(referralRepository).deleteAll(sent);
+        verify(referralRepository).saveAll(List.of(joinedThrough));
+        assertNull(joinedThrough.getJoinedUser());
+        assertTrue(joinedThrough.isJoined());   // the inviter still sees "Joined"
     }
 }

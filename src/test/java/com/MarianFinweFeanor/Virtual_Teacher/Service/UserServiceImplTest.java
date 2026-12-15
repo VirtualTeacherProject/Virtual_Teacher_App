@@ -50,6 +50,9 @@ class UserServiceImplTest {
     @Mock
     private com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.EmailVerificationService emailVerificationService;   // SCRUM-43
 
+    @Mock
+    private com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.ReferralService referralService;   // SCRUM-44
+
     @InjectMocks
     private UserServiceImpl userService;
 
@@ -749,5 +752,79 @@ class UserServiceImplTest {
         assertEquals("ACTIVE", result.getStatus());
         assertFalse(result.isTeacherApproved());
         assertFalse(result.isEmailVerified());
+    }
+
+    // --- SCRUM-44: registering through a friend's invitation --------------------
+
+    private com.MarianFinweFeanor.Virtual_Teacher.Model.Referral openInvitation(String invitedEmail) {
+        com.MarianFinweFeanor.Virtual_Teacher.Model.Referral r = new com.MarianFinweFeanor.Virtual_Teacher.Model.Referral();
+        r.setInvitedEmail(invitedEmail);
+        r.setToken("tok");
+        return r;
+    }
+
+    private User newStudent(String email) {
+        User u = new User();
+        u.setEmail(email);
+        u.setPassword("rawPassword");
+        u.setFirstName("Fred");
+        u.setLastName("Friend");
+        u.setRole(UserRole.STUDENT);
+        return u;
+    }
+
+    @Test
+    void registerUser_withAnInvitationToTheSameAddress_shouldBeVerified_andSendNoVerificationLink() {
+        var invitation = openInvitation("friend@test.com");
+        when(referralService.findOpenInvite("tok")).thenReturn(Optional.of(invitation));
+        when(userRepository.existsByEmail(" Friend@Test.com ")).thenReturn(false);
+        when(passwordEncoder.encode("rawPassword")).thenReturn("encoded");
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        User saved = userService.registerUser(newStudent(" Friend@Test.com "), "tok");
+
+        assertTrue(saved.isEmailVerified());
+        verify(referralService).markJoined(invitation, saved);
+        verify(emailVerificationService, never()).sendVerification(any());
+    }
+
+    @Test
+    void registerUser_withAnInvitationToAnotherAddress_shouldCreditTheInviter_butStillVerify() {
+        var invitation = openInvitation("friend@test.com");
+        when(referralService.findOpenInvite("tok")).thenReturn(Optional.of(invitation));
+        when(userRepository.existsByEmail("other@test.com")).thenReturn(false);
+        when(passwordEncoder.encode("rawPassword")).thenReturn("encoded");
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        User saved = userService.registerUser(newStudent("other@test.com"), "tok");
+
+        assertFalse(saved.isEmailVerified());
+        verify(referralService).markJoined(invitation, saved);
+        verify(emailVerificationService).sendVerification(saved);
+    }
+
+    @Test
+    void registerUser_withAnExpiredOrUnknownInvitation_shouldRegisterNormally() {
+        when(referralService.findOpenInvite("old")).thenReturn(Optional.empty());
+        when(userRepository.existsByEmail("friend@test.com")).thenReturn(false);
+        when(passwordEncoder.encode("rawPassword")).thenReturn("encoded");
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        User saved = userService.registerUser(newStudent("friend@test.com"), "old");
+
+        assertFalse(saved.isEmailVerified());
+        verify(referralService, never()).markJoined(any(), any());
+        verify(emailVerificationService).sendVerification(saved);
+    }
+
+    @Test
+    void registerUser_withAnInvitation_shouldStillRefuseAnAdminRole() {
+        User admin = newStudent("friend@test.com");
+        admin.setRole(UserRole.ADMIN);
+
+        assertThrows(IllegalArgumentException.class, () -> userService.registerUser(admin, "tok"));
+
+        verify(referralService, never()).markJoined(any(), any());
+        verify(userRepository, never()).save(any());
     }
 }
