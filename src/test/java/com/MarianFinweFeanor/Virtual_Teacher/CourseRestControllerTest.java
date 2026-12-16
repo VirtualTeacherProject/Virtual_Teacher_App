@@ -219,4 +219,50 @@ class CourseRestControllerTest {
 
         verify(courseService, never()).createCourseAs(any(), any());
     }
+
+    // --- Audit issue 17: course JSON must not follow students -> courses -> students ---
+
+    /** A published course with a teacher and one enrolled student. */
+    private static Course courseWithEnrolledStudent() {
+        Course course = course(1L, "Published", "PUBLISHED");
+        com.MarianFinweFeanor.Virtual_Teacher.Model.User teacher = new com.MarianFinweFeanor.Virtual_Teacher.Model.User();
+        teacher.setUserId(2L);
+        teacher.setEmail(TEACHER);
+        course.setTeacher(teacher);
+        com.MarianFinweFeanor.Virtual_Teacher.Model.User student = new com.MarianFinweFeanor.Virtual_Teacher.Model.User();
+        student.setUserId(3L);
+        student.setEmail(STUDENT);
+        com.MarianFinweFeanor.Virtual_Teacher.Model.Enrollment enrollment = new com.MarianFinweFeanor.Virtual_Teacher.Model.Enrollment();
+        enrollment.setStudent(student);
+        enrollment.setCourse(course);
+        course.getEnrollments().add(enrollment);
+        student.getEnrollments().add(enrollment);
+        return course;
+    }
+
+    @Test
+    @WithMockUser(username = STUDENT, roles = "STUDENT")
+    void getCourseById_shouldReturnCourseWithoutStudents_whenItHasEnrolledStudents() throws Exception {
+        Course course = courseWithEnrolledStudent();
+        given(courseService.getCourseById(1L)).willReturn(Optional.of(course));
+        given(courseAccessService.canViewCourse(course, STUDENT)).willReturn(true);
+
+        mockMvc.perform(get("/api/courses/{id}", 1).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.courseId").value(1))
+                .andExpect(jsonPath("$.teacher.email").value(TEACHER))
+                .andExpect(jsonPath("$.teacher.courses").doesNotExist())
+                .andExpect(jsonPath("$.students").doesNotExist());
+    }
+
+    @Test
+    @WithMockUser(username = STUDENT, roles = "STUDENT")
+    void getAllCourses_shouldReturnCoursesWithoutStudents_whenTheyHaveEnrolledStudents() throws Exception {
+        given(courseService.getVisibleCourses(STUDENT, false)).willReturn(List.of(courseWithEnrolledStudent()));
+
+        mockMvc.perform(get("/api/courses").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].courseId").value(1))
+                .andExpect(jsonPath("$[0].students").doesNotExist());
+    }
 }

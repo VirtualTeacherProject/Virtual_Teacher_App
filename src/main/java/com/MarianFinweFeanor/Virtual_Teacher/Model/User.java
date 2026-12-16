@@ -82,6 +82,8 @@ public class User {
 
     // ---------- Helpers ----------
     /** Convenience: the set of Courses the user is enrolled in. */
+    // Audit issue 17: not in JSON; it looped through Course.getStudents()
+    @JsonIgnore
     public Set<Course> getCourses() {
         return enrollments.stream()
                 .map(Enrollment::getCourse)   // requires Enrollment#getCourse()

@@ -64,6 +64,8 @@ public class Course {
     @JsonIgnore
     private Set<Enrollment> enrollments = new HashSet<>();
 
+    // Audit issue 17: not in JSON; it looped through User.getCourses() and exposed who is enrolled
+    @JsonIgnore
     public Set<User> getStudents() {
         return enrollments.stream()
                 .map(Enrollment::getStudent)   // requires Enrollment#getStudent()

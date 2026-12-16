@@ -159,4 +159,31 @@ class UserRestControllerTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404));
     }
+
+    // Audit issue 17: user JSON must not follow courses -> students -> courses
+    @Test
+    @WithMockUser
+    void getUserById_shouldReturnUserWithoutCourses_whenTheUserIsEnrolled() throws Exception {
+        User user = new User();
+        user.setUserId(1L);
+        user.setEmail("umut@test.com");
+        User other = new User();
+        other.setUserId(2L);
+        com.MarianFinweFeanor.Virtual_Teacher.Model.Course course = new com.MarianFinweFeanor.Virtual_Teacher.Model.Course();
+        course.setCourseId(5L);
+        for (User student : java.util.List.of(user, other)) {
+            com.MarianFinweFeanor.Virtual_Teacher.Model.Enrollment enrollment = new com.MarianFinweFeanor.Virtual_Teacher.Model.Enrollment();
+            enrollment.setStudent(student);
+            enrollment.setCourse(course);
+            student.getEnrollments().add(enrollment);
+            course.getEnrollments().add(enrollment);
+        }
+        given(userService.getUserById(1L)).willReturn(Optional.of(user));
+
+        mockMvc.perform(get("/api/users/{id}", 1).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.userId").value(1))
+                .andExpect(jsonPath("$.email").value("umut@test.com"))
+                .andExpect(jsonPath("$.courses").doesNotExist());
+    }
 }
