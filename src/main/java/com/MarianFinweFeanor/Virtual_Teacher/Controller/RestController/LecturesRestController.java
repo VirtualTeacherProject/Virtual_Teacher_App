@@ -2,6 +2,7 @@ package com.MarianFinweFeanor.Virtual_Teacher.Controller.RestController;
 
 import com.MarianFinweFeanor.Virtual_Teacher.Model.Course;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.Lecture;
+import com.MarianFinweFeanor.Virtual_Teacher.Model.LectureResponse;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CourseAccessService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CourseService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.LectureService;
@@ -29,17 +30,18 @@ public class LecturesRestController {
         this.courseService = courseService;
         this.courseAccessService = courseAccessService;
     }
+    // Audit issue 16: every endpoint answers LectureResponse, never the entity
     @GetMapping
-    public List<Lecture> getAllLectures() {
-        return lectureService.getAllLectures();
+    public List<LectureResponse> getAllLectures() {
+        return lectureService.getAllLectures().stream().map(LectureResponse::from).toList();
     }
     @GetMapping("/{id}")
-    public Lecture getLectureById(@PathVariable Long id) {
-        return lectureService.getLecturesById(id).orElseThrow(()->new ResponseStatusException(
+    public LectureResponse getLectureById(@PathVariable Long id) {
+        return lectureService.getLecturesById(id).map(LectureResponse::from).orElseThrow(()->new ResponseStatusException(
                 org.springframework.http.HttpStatus.NOT_FOUND, String.format("Lecture with id %d not found", id)));
     }
     @PostMapping
-    public Lecture createLecture(@Valid @RequestBody Lecture lecture, Principal principal) {
+    public LectureResponse createLecture(@Valid @RequestBody Lecture lecture, Principal principal) {
         // SCRUM-52: only into a course the caller manages
         Long courseId = lecture.getCourse() == null ? null : lecture.getCourse().getCourseId();
         if (courseId == null) {
@@ -50,14 +52,14 @@ public class LecturesRestController {
         courseAccessService.ensureCanManageCourse(course, emailOf(principal));
         // SCRUM-54: invalid input (IllegalArgumentException, failed @Valid) answers 400 through
         // GlobalRestExceptionHandler instead of being turned into a 500 here
-        return lectureService.createLectures(lecture);
+        return LectureResponse.from(lectureService.createLectures(lecture));
 
     }
     @PutMapping("/{id}")
-    public Lecture updateLecture(@PathVariable Long id, @Valid @RequestBody Lecture updatedLecture,
+    public LectureResponse updateLecture(@PathVariable Long id, @Valid @RequestBody Lecture updatedLecture,
                                  Principal principal) {
         ensureCanManageLecture(id, principal);   // SCRUM-52
-        return lectureService.updateLecture(id, updatedLecture);   // SCRUM-54: errors via the handler
+        return LectureResponse.from(lectureService.updateLecture(id, updatedLecture));   // SCRUM-54: errors via the handler
     }
     @DeleteMapping("/{id}")
     public void deleteLecture(@PathVariable Long id, Principal principal) {

@@ -68,6 +68,8 @@ class LecturesRestControllerTest {
 
     @Test
     void createLecture_shouldWork_inOwnCourse() throws Exception {
+        given(lectureService.createLectures(any())).willAnswer(inv -> inv.getArgument(0));
+
         mockMvc.perform(post("/api/lectures").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"New\",\"course\":{\"courseId\":1}}"))
                 .andExpect(status().isOk());
@@ -146,6 +148,73 @@ class LecturesRestControllerTest {
                         .content("{\"title\":\"New\",\"course\":{\"courseId\":1}}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value(LectureServiceImpl.VIDEO_URL_REQUIRED));
+    }
+
+    // --- Audit issue 16: lecture JSON must not follow course -> students -> courses ------
+
+    /** A saved lecture whose course has a teacher and an enrolled student, like the live data. */
+    private Lecture savedLectureInCourseWithStudent() {
+        com.MarianFinweFeanor.Virtual_Teacher.Model.User teacher = new com.MarianFinweFeanor.Virtual_Teacher.Model.User();
+        teacher.setUserId(2L);
+        teacher.setEmail(TEACHER);
+        com.MarianFinweFeanor.Virtual_Teacher.Model.User student = new com.MarianFinweFeanor.Virtual_Teacher.Model.User();
+        student.setUserId(3L);
+        student.setEmail("student@test.com");
+        course.setTitle("Java");
+        course.setTeacher(teacher);
+        com.MarianFinweFeanor.Virtual_Teacher.Model.Enrollment enrollment = new com.MarianFinweFeanor.Virtual_Teacher.Model.Enrollment();
+        enrollment.setStudent(student);
+        enrollment.setCourse(course);
+        course.getEnrollments().add(enrollment);
+        student.getEnrollments().add(enrollment);
+
+        Lecture saved = new Lecture();
+        saved.setLectureId(7L);
+        saved.setTitle("New");
+        saved.setDescription("");
+        saved.setVideoUrl("https://video.example/1");
+        saved.setCourse(course);
+        saved.setLectureOrder(3);
+        return saved;
+    }
+
+    @Test
+    void createLecture_shouldReturnFlatJson_whenTheCourseHasStudents() throws Exception {
+        given(lectureService.createLectures(any())).willReturn(savedLectureInCourseWithStudent());
+
+        mockMvc.perform(post("/api/lectures").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"New\",\"course\":{\"courseId\":1}}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lectureId").value(7))
+                .andExpect(jsonPath("$.title").value("New"))
+                .andExpect(jsonPath("$.videoUrl").value("https://video.example/1"))
+                .andExpect(jsonPath("$.courseId").value(1))
+                .andExpect(jsonPath("$.courseTitle").value("Java"))
+                .andExpect(jsonPath("$.lectureOrder").value(3))
+                .andExpect(jsonPath("$.course").doesNotExist());
+    }
+
+    @Test
+    void readAndUpdate_shouldReturnFlatJson_whenTheCourseHasStudents() throws Exception {
+        Lecture saved = savedLectureInCourseWithStudent();
+        given(lectureService.getAllLectures()).willReturn(java.util.List.of(saved));
+        given(lectureService.getLecturesById(7L)).willReturn(Optional.of(saved));
+        given(lectureService.updateLecture(any(), any())).willReturn(saved);
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/lectures"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].lectureId").value(7))
+                .andExpect(jsonPath("$[0].courseId").value(1))
+                .andExpect(jsonPath("$[0].course").doesNotExist());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/lectures/7"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lectureId").value(7))
+                .andExpect(jsonPath("$.course").doesNotExist());
+        mockMvc.perform(put("/api/lectures/7").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"New\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.courseId").value(1))
+                .andExpect(jsonPath("$.course").doesNotExist());
     }
 
     @Test
