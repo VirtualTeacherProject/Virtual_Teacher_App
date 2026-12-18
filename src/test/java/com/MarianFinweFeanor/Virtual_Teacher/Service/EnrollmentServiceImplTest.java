@@ -389,6 +389,13 @@ class EnrollmentServiceImplTest {
     }
 
     @Test
+    void getEnrollmentsInCourse_shouldReturnTheCoursesEnrolmentsOldestFirst() {   // audit issue 18
+        when(enrollmentRepo.findByCourse_CourseIdOrderByEnrolledAtAsc(10L)).thenReturn(List.of(enrollment));
+
+        assertEquals(List.of(enrollment), enrollmentService.getEnrollmentsInCourse(10L));
+    }
+
+    @Test
     void getStudentsInCourseEnrolledBy_shouldReturnStudentsEnrolledAtThatTime() {
         java.time.LocalDateTime start = java.time.LocalDateTime.of(2026, 12, 1, 9, 30);
         when(enrollmentRepo.findStudentsByCourseIdEnrolledBy(10L, start)).thenReturn(List.of(student));

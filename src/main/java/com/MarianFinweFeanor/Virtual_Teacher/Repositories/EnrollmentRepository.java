@@ -18,6 +18,9 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
 
     List<Enrollment> findByCourse_CourseId(Long courseId);
 
+    // Audit issue 18: the enrolments of a course, oldest first
+    List<Enrollment> findByCourse_CourseIdOrderByEnrolledAtAsc(Long courseId);
+
     boolean existsByStudentAndCourse(User student, Course course);
 
     // For quick checks

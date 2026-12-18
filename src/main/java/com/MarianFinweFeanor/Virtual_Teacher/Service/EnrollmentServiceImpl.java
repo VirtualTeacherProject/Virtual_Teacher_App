@@ -87,6 +87,11 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     }
 
     @Override
+    public List<Enrollment> getEnrollmentsInCourse(Long courseId) {
+        return enrollmentRepo.findByCourse_CourseIdOrderByEnrolledAtAsc(courseId);
+    }
+
+    @Override
     public List<User> getStudentsInCourseEnrolledBy(Long courseId, LocalDateTime time) {
         return enrollmentRepo.findStudentsByCourseIdEnrolledBy(courseId, time);
     }

@@ -122,6 +122,20 @@ class SecurityRulesTest {
         mockMvc.perform(delete("/api/courses/1")).andExpect(status().isForbidden());
     }
 
+    // Audit issue 18
+    @Test
+    @WithMockUser(roles = "STUDENT")
+    void courseStudentsApi_shouldBeForbidden_forStudent() throws Exception {
+        mockMvc.perform(get("/api/courses/1/students")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void courseStudentsApi_shouldRedirectAnonymousVisitorToLogin() throws Exception {
+        mockMvc.perform(get("/api/courses/1/students"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/login"));
+    }
+
     @Test
     @WithMockUser(roles = "STUDENT")
     void userApiDelete_shouldBeForbidden_forStudent() throws Exception {

@@ -23,6 +23,9 @@ public interface EnrollmentService {
 
     List<User> getStudentsInCourse(Long courseId);
 
+    /** Audit issue 18: the course's enrolments (student, status, grade), oldest first. */
+    List<Enrollment> getEnrollmentsInCourse(Long courseId);
+
     /** SCRUM-51: the students of the course who were enrolled at the given time. */
     List<User> getStudentsInCourseEnrolledBy(Long courseId, LocalDateTime time);
 

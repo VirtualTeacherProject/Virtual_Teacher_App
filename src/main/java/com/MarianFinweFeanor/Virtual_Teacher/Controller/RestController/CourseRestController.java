@@ -1,14 +1,17 @@
 package com.MarianFinweFeanor.Virtual_Teacher.Controller.RestController;
 
 import com.MarianFinweFeanor.Virtual_Teacher.Model.Course;
+import com.MarianFinweFeanor.Virtual_Teacher.Model.EnrolledStudentResponse;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CourseAccessService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CourseService;
+import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.EnrollmentService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.UserService;
 import jakarta.validation.Valid;
 import com.MarianFinweFeanor.Virtual_Teacher.exceptions.EntityNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.security.Principal;
@@ -23,14 +26,17 @@ public class CourseRestController {
     private final CourseService courseService;
     private final CourseAccessService courseAccessService;
     private final UserService userService;
+    private final EnrollmentService enrollmentService;
 
     @Autowired
     public CourseRestController(CourseService courseService,
                                 CourseAccessService courseAccessService,
-                                UserService userService) {
+                                UserService userService,
+                                EnrollmentService enrollmentService) {
         this.courseService = courseService;
         this.courseAccessService = courseAccessService;
         this.userService = userService;
+        this.enrollmentService = enrollmentService;
     }
 
     /**
@@ -62,6 +68,21 @@ public class CourseRestController {
                 .filter(course -> courseAccessService.canViewCourse(course, email))
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    /**
+     * Audit issue 18: the students enrolled in a course, for the course's own teacher or an
+     * admin (same rule as the /courses/{id}/students page). Unknown course: 404; anyone else: 403.
+     */
+    @GetMapping("/{id}/students")
+    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    public ResponseEntity<List<EnrolledStudentResponse>> getCourseStudents(@PathVariable Long id,
+                                                                           Principal principal) {
+        userService.ensureApprovedTeacher(principal.getName());
+        ensureCanManage(id, principal);
+        return ok(enrollmentService.getEnrollmentsInCourse(id).stream()
+                .map(EnrolledStudentResponse::from)
+                .toList());
     }
 
     // Delete a course by ID

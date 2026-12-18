@@ -186,6 +186,11 @@ public class SecurityConfig {
                                 new AntPathRequestMatcher("/api/users/**", "DELETE")
                         ).hasRole("ADMIN")
 
+                        // 6b2) Audit issue 18: a course's enrolled students over the API;
+                        //      the controller also checks it is the caller's own course.
+                        .requestMatchers(new AntPathRequestMatcher("/api/courses/*/students", "GET"))
+                        .hasAnyRole("TEACHER", "ADMIN")
+
                         // 6c) Listing/searching users over the API (SCRUM-19) is not for students.
                         .requestMatchers(
                                 new AntPathRequestMatcher("/api/users", "GET"),

@@ -54,6 +54,9 @@ class CourseRestControllerTest {
     private com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.UserService userService;   // issue 11
 
     @MockBean
+    private com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.EnrollmentService enrollmentService;   // issue 18
+
+    @MockBean
     private UserRepository userRepository;   // needed by GlobalModelAttributes / CustomUserDetailsService
 
     private static Course course(long id, String title, String status) {
@@ -264,5 +267,79 @@ class CourseRestControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].courseId").value(1))
                 .andExpect(jsonPath("$[0].students").doesNotExist());
+    }
+
+    // --- Audit issue 18: GET /api/courses/{id}/students, course's own teacher or an admin ---
+
+    @Test
+    @WithMockUser(username = TEACHER, roles = "TEACHER")
+    void getCourseStudents_shouldListEnrolments_forTheCoursesTeacher() throws Exception {
+        Course course = courseWithEnrolledStudent();
+        com.MarianFinweFeanor.Virtual_Teacher.Model.Enrollment enrollment = course.getEnrollments().iterator().next();
+        enrollment.getStudent().setFirstName("Ada");
+        enrollment.getStudent().setLastName("Lovelace");
+        enrollment.getStudent().setPassword("secret");
+        enrollment.setAverageGrade(72.5);
+        enrollment.setEnrolledAt(java.time.LocalDateTime.of(2026, 12, 1, 10, 0));
+        given(courseService.getCourseById(1L)).willReturn(Optional.of(course));
+        given(enrollmentService.getEnrollmentsInCourse(1L)).willReturn(List.of(enrollment));
+
+        mockMvc.perform(get("/api/courses/{id}/students", 1).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].userId").value(3))
+                .andExpect(jsonPath("$[0].firstName").value("Ada"))
+                .andExpect(jsonPath("$[0].lastName").value("Lovelace"))
+                .andExpect(jsonPath("$[0].email").value(STUDENT))
+                .andExpect(jsonPath("$[0].completionStatus").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$[0].averageGrade").value(72.5))
+                .andExpect(jsonPath("$[0].enrolledAt").value("2026-12-01T10:00:00"))
+                .andExpect(jsonPath("$[0].password").doesNotExist())
+                .andExpect(jsonPath("$[0].role").doesNotExist())
+                .andExpect(jsonPath("$[0].course").doesNotExist());
+
+        verify(userService).ensureApprovedTeacher(TEACHER);
+        verify(courseAccessService).ensureCanManageCourse(course, TEACHER);
+    }
+
+    @Test
+    @WithMockUser(username = TEACHER, roles = "TEACHER")
+    void getCourseStudents_shouldAnswer403_forATeacherOfAnotherCourse() throws Exception {
+        Course course = course(1L, "Java", "PUBLISHED");
+        given(courseService.getCourseById(1L)).willReturn(Optional.of(course));
+        doThrow(new org.springframework.security.access.AccessDeniedException("not yours"))
+                .when(courseAccessService).ensureCanManageCourse(course, TEACHER);
+
+        mockMvc.perform(get("/api/courses/{id}/students", 1).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("not yours"));
+
+        verify(enrollmentService, never()).getEnrollmentsInCourse(anyLong());
+    }
+
+    @Test
+    @WithMockUser(username = TEACHER, roles = "TEACHER")
+    void getCourseStudents_shouldAnswer403_forTeacherAwaitingApproval() throws Exception {
+        doThrow(new org.springframework.security.access.AccessDeniedException("pending approval"))
+                .when(userService).ensureApprovedTeacher(TEACHER);
+
+        mockMvc.perform(get("/api/courses/{id}/students", 1).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isForbidden());
+
+        verify(enrollmentService, never()).getEnrollmentsInCourse(anyLong());
+    }
+
+    // A student is refused by the URL rule before the controller: see SecurityRulesTest
+    // (this slice does not load SecurityConfig or method security).
+
+    @Test
+    @WithMockUser(username = "admin@test.com", roles = "ADMIN")
+    void getCourseStudents_shouldAnswer404_forUnknownCourse() throws Exception {
+        given(courseService.getCourseById(99L)).willReturn(Optional.empty());
+
+        mockMvc.perform(get("/api/courses/{id}/students", 99).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isNotFound());
+
+        verify(enrollmentService, never()).getEnrollmentsInCourse(anyLong());
     }
 }
