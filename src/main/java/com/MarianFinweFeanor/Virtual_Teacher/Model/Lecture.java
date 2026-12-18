@@ -46,7 +46,7 @@ public class    Lecture {
 
     /** Position of the lecture in its course, starting at 1. */
     @Column(name = "lecture_order", nullable = false)
-    private Integer lectureOrder = 0;   // createLectures puts a new lecture at the end
+    private Integer lectureOrder = 0;   // NOT NULL column; LectureService.createLectures, the only create path, puts a new lecture last
 
     /** The lecture has an assignment: it is completed only once that is graded. */
     @Column(name = "assignment_required", nullable = false)

@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface LectureService {
-    Lecture saveLecture(Lecture lecture);
+    /** The only way to create a lecture: it is put last in its course (audit issue 9). */
     Lecture createLectures(Lecture lecture);
 
     // Get all lectures

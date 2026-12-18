@@ -37,10 +37,6 @@ public class LectureServiceImpl implements LectureService {
         this.enrollmentService = enrollmentService;
     }
 
-    public Lecture saveLecture(Lecture lecture) {
-        return lectureRepository.save(lecture);
-    }
-
     @Override
     public Lecture createLectures(Lecture lecture) {
         lecture.setLectureId(null); // SCRUM-53: create never takes over an existing lecture

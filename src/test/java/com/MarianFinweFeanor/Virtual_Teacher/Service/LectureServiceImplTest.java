@@ -58,18 +58,6 @@ class LectureServiceImplTest {
     }
 
     @Test
-    void saveLecture_shouldSaveAndReturnLecture() {
-        when(lectureRepository.save(lecture))
-                .thenReturn(lecture);
-
-        Lecture result = lectureService.saveLecture(lecture);
-
-        assertEquals(lecture, result);
-
-        verify(lectureRepository).save(lecture);
-    }
-
-    @Test
     void createLectures_shouldAttachCourseAndSaveLecture_whenCourseExists() {
         Course managedCourse = new Course();
         managedCourse.setCourseId(10L);
