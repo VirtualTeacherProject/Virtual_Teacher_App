@@ -12,7 +12,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -98,7 +97,6 @@ public class UserMvcController {
         }
 
         catch (org.springframework.dao.DataIntegrityViolationException e) {
-            //e.printStackTrace();
             log.warn("Failed to register user due to data integrity issue: {}", e.getMessage());
             br.reject("saveError", "Could not register user due to invalid data.");
         }
@@ -124,12 +122,6 @@ public class UserMvcController {
                     + "You can still create an account.");
         }
         return invitation;
-    }
-
-    public static void main(String[] args) {
-        var auth = SecurityContextHolder.getContext().getAuthentication();
-        System.out.println("AUTH=" + auth.getName() + " " + auth.getAuthorities());
-
     }
 
 }

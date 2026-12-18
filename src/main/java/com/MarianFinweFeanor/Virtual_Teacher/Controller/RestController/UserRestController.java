@@ -43,7 +43,6 @@ public class UserRestController {
                                                   @RequestParam(required = false) String email) {
         try {
             List<User> users = userService.getAllUsers(firstName, lastName, email);
-            System.out.println(users);
             return ok(users);
         } catch (EntityNotFoundException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());

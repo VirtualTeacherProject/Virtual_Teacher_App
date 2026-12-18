@@ -177,11 +177,7 @@ public class CourseServiceImpl implements CourseService {
 
     @Override
     public List<Course> getAllCourses() {
-        List<Course> courses = courseRepository.findAll();
-        if (courses.isEmpty()) {
-            System.out.println("⚠️ No courses found in database.");
-        }
-        return courses;
+        return courseRepository.findAll();
     }
 
     // 4. Update a Course

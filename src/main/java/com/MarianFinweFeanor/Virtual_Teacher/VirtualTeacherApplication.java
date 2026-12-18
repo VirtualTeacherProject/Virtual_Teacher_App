@@ -4,6 +4,8 @@ import com.MarianFinweFeanor.Virtual_Teacher.Model.User;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.UserRole;
 import com.MarianFinweFeanor.Virtual_Teacher.Repositories.UserRepository;
 import de.codecentric.boot.admin.server.config.EnableAdminServer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -15,6 +17,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 @SpringBootApplication
 public class VirtualTeacherApplication {
+
+	private static final Logger log = LoggerFactory.getLogger(VirtualTeacherApplication.class);
 
 	public static void main(String[] args) {
 		SpringApplication.run(VirtualTeacherApplication.class, args);
@@ -40,7 +44,7 @@ public class VirtualTeacherApplication {
 				admin.setEmailVerified(true);   // SCRUM-43
 
 				userRepository.save(admin);
-				System.out.println("Admin seeded successfully");
+				log.info("Default admin account seeded");
 
 			}
 

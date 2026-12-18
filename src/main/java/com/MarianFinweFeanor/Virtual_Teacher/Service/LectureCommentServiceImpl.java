@@ -33,14 +33,7 @@ public class LectureCommentServiceImpl implements LectureCommentService {
 
     @Override
     public List<LectureComment> getCommentsForLecture(Long lectureId) {
-        System.out.println("GET COMMENTS START lectureId = " + lectureId);
-
-        List<LectureComment> comments =
-                lectureCommentRepository.findByLecture_LectureIdOrderByCreatedAtAsc(lectureId);
-
-        System.out.println("GET COMMENTS END size = " + comments.size());
-
-        return comments;
+        return lectureCommentRepository.findByLecture_LectureIdOrderByCreatedAtAsc(lectureId);
     }
 
     @Override

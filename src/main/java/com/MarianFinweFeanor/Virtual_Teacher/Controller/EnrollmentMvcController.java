@@ -83,9 +83,6 @@ public class EnrollmentMvcController {
     /** GET /courses — everyone can browse */
     @GetMapping("")
     public String listCourses(Model model, Principal principal) {
-        System.out.println("LIST COURSES HIT, principal = " +
-                (principal == null ? "anonymous" : principal.getName()));
-
         //var all = courseService.getAllCourses();
 
         boolean canManageCourses = canManageCourses(principal);
