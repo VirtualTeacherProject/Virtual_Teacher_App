@@ -96,12 +96,16 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         return enrollmentRepo.findStudentsByCourseIdEnrolledBy(courseId, time);
     }
 
+    /** Audit issue 7: a missing enrolment answers 404 (EntityNotFoundException), not 500. */
+    private static EntityNotFoundException enrollmentNotFound(Long studentUserId, Long courseId) {
+        return new EntityNotFoundException("Enrollment of user " + studentUserId, "course " + courseId);
+    }
+
     @Override
     public void recalculateProgress(Long studentUserId, Long courseId) {
 
         Enrollment enrollment = enrollmentRepo.findByStudent_UserIdAndCourse_CourseId
-                (studentUserId, courseId).orElseThrow(() ->
-                new RuntimeException("Enrollment not found"));
+                (studentUserId, courseId).orElseThrow(() -> enrollmentNotFound(studentUserId, courseId));
         boolean wasEligibleForCertificate = certificateService.isEligible(enrollment);   // SCRUM-47
 
         // 1) Average grade for course (null if no graded submissions yet)
@@ -157,7 +161,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     @Override
     public void ensureCanRateCourse(Long studentUserId, Long courseId) {
         Enrollment e = enrollmentRepo.findByStudent_UserIdAndCourse_CourseId(studentUserId, courseId)
-                .orElseThrow(() -> new RuntimeException("Enrollment not found"));
+                .orElseThrow(() -> enrollmentNotFound(studentUserId, courseId));
 
         // SCRUM-51 part B: a course without assignments has no grade; completing it is enough.
         boolean hasAssignments =

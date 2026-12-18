@@ -547,17 +547,17 @@ class EnrollmentServiceImplTest {
     }
 
     @Test
-    void recalculateProgress_shouldThrowRuntimeException_whenEnrollmentDoesNotExist() {
+    void recalculateProgress_shouldThrowEntityNotFound_whenEnrollmentDoesNotExist() {   // audit issue 7
         when(enrollmentRepo
                 .findByStudent_UserIdAndCourse_CourseId(1L, 10L))
                 .thenReturn(Optional.empty());
 
-        RuntimeException exception = assertThrows(
-                RuntimeException.class,
+        EntityNotFoundException exception = assertThrows(
+                EntityNotFoundException.class,
                 () -> enrollmentService.recalculateProgress(1L, 10L)
         );
 
-        assertEquals("Enrollment not found", exception.getMessage());
+        assertEquals("Enrollment of user 1 not found in course 10", exception.getMessage());
 
         verify(assignmentRepo, never())
                 .avgGradeForCourse(anyLong(), anyLong());
@@ -741,18 +741,18 @@ class EnrollmentServiceImplTest {
     }
 
     @Test
-    void ensureCanRateCourse_shouldThrowRuntimeException_whenEnrollmentDoesNotExist() {
+    void ensureCanRateCourse_shouldThrowEntityNotFound_whenEnrollmentDoesNotExist() {   // audit issue 7
         when(enrollmentRepo
                 .findByStudent_UserIdAndCourse_CourseId(1L, 10L))
                 .thenReturn(Optional.empty());
 
-        RuntimeException exception = assertThrows(
-                RuntimeException.class,
+        EntityNotFoundException exception = assertThrows(
+                EntityNotFoundException.class,
                 () -> enrollmentService.ensureCanRateCourse(1L, 10L)
         );
 
         assertEquals(
-                "Enrollment not found",
+                "Enrollment of user 1 not found in course 10",
                 exception.getMessage()
         );
     }

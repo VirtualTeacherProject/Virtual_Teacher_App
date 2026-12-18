@@ -426,16 +426,16 @@ class UserServiceImplTest {
     }
 
     @Test
-    void getUser_shouldThrowRuntimeException_whenUserDoesNotExist() {
+    void getUser_shouldThrowEntityNotFound_whenUserDoesNotExist() {   // audit issue 7
         when(userRepository.findById(99L))
                 .thenReturn(Optional.empty());
 
-        RuntimeException exception = assertThrows(
-                RuntimeException.class,
+        EntityNotFoundException exception = assertThrows(
+                EntityNotFoundException.class,
                 () -> userService.getUser(99L)
         );
 
-        assertEquals("User not found", exception.getMessage());
+        assertEquals("User with id 99 not found", exception.getMessage());
     }
 
     @Test

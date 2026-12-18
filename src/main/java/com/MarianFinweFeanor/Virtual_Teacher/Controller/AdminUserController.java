@@ -40,7 +40,7 @@ public class AdminUserController {
     @PostMapping("/{id}/make-teacher")
     public String makeTeacher(@PathVariable Long id, RedirectAttributes ra) {
         User user = userService.getUserById(id)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new EntityNotFoundException("User", id));   // issue 7: 404, not 500
 
         user.setRole(UserRole.TEACHER);
         userService.updateUser( user);
@@ -52,7 +52,7 @@ public class AdminUserController {
     @PostMapping("/{id}/make-admin")
     public String makeAdmin(@PathVariable Long id, RedirectAttributes ra) {
         User user = userService.getUserById(id)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new EntityNotFoundException("User", id));   // issue 7: 404, not 500
 
         user.setRole(UserRole.ADMIN);
         userService.updateUser(user);
@@ -65,7 +65,7 @@ public class AdminUserController {
     @PostMapping("/{id}/make-student")
     public String makeStudent(@PathVariable Long id, RedirectAttributes ra) {
         User user = userService.getUserById(id)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new EntityNotFoundException("User", id));   // issue 7: 404, not 500
 
         user.setRole(UserRole.STUDENT);
         userService.updateUser(user);
@@ -80,7 +80,7 @@ public class AdminUserController {
     @GetMapping("/{id}/edit")
     public String showEditUserForm(@PathVariable Long id, Model model) {
         User user = userService.getUserById(id)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new EntityNotFoundException("User", id));   // issue 7: 404, not 500
         model.addAttribute("user", user);
         return "admin/user-edit";
     }
@@ -96,7 +96,7 @@ public class AdminUserController {
         }
 
         User existing = userService.getUserById(id)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new EntityNotFoundException("User", id));   // issue 7: 404, not 500
 
         // copy editable fields from form into existing entity
         existing.setFirstName(formUser.getFirstName());
@@ -119,7 +119,7 @@ public class AdminUserController {
         // optional: don't let admin delete themselves
         // optional: don't delete if this is last ADMIN
         User existing = userService.getUserById(id)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new EntityNotFoundException("User", id));   // issue 7: 404, not 500
         //userService.deleteUserById(id);
 
         User current = userService.findByEmail(currentUser.getUsername());

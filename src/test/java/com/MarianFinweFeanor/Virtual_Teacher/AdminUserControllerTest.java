@@ -227,4 +227,29 @@ class AdminUserControllerTest {
 
         verify(emailVerificationService).markVerified(1L);
     }
+
+    // --- Audit issue 7: an unknown user answers 404 (errors/404), not 500 ---
+
+    @Test
+    void unknownUser_shouldAnswer404_onEveryAdminUserRoute() throws Exception {
+        given(userService.getUserById(99L)).willReturn(Optional.empty());
+
+        mockMvc.perform(get("/admin/users/99/edit"))
+                .andExpect(status().isNotFound())
+                .andExpect(view().name("errors/404"))
+                .andExpect(model().attribute("message", "User with id 99 not found"));
+        for (String action : new String[]{"make-teacher", "make-admin", "make-student", "delete"}) {
+            mockMvc.perform(post("/admin/users/99/" + action))
+                    .andExpect(status().isNotFound())
+                    .andExpect(view().name("errors/404"));
+        }
+        mockMvc.perform(post("/admin/users/99/edit")
+                        .param("firstName", "Anna").param("lastName", "Petrova")
+                        .param("email", "anna@test.com").param("password", "Password123")
+                        .param("role", "STUDENT").param("status", "ACTIVE"))
+                .andExpect(status().isNotFound())
+                .andExpect(view().name("errors/404"));
+
+        verify(userService, never()).updateUser(org.mockito.ArgumentMatchers.any());
+    }
 }
