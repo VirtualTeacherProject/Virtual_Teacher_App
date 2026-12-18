@@ -231,6 +231,14 @@ class CourseRestControllerTest {
         com.MarianFinweFeanor.Virtual_Teacher.Model.User teacher = new com.MarianFinweFeanor.Virtual_Teacher.Model.User();
         teacher.setUserId(2L);
         teacher.setEmail(TEACHER);
+        teacher.setFirstName("Grace");
+        teacher.setLastName("Hopper");
+        teacher.setPassword("secret");
+        teacher.setRole(com.MarianFinweFeanor.Virtual_Teacher.Model.UserRole.TEACHER);
+        teacher.setStatus("ACTIVE");
+        teacher.setTeacherApproved(true);
+        teacher.setEmailVerified(true);
+        teacher.setProfilePicture("/uploads/grace.png");
         course.setTeacher(teacher);
         com.MarianFinweFeanor.Virtual_Teacher.Model.User student = new com.MarianFinweFeanor.Virtual_Teacher.Model.User();
         student.setUserId(3L);
@@ -253,7 +261,7 @@ class CourseRestControllerTest {
         mockMvc.perform(get("/api/courses/{id}", 1).accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.courseId").value(1))
-                .andExpect(jsonPath("$.teacher.email").value(TEACHER))
+                .andExpect(jsonPath("$.teacher.userId").value(2))
                 .andExpect(jsonPath("$.teacher.courses").doesNotExist())
                 .andExpect(jsonPath("$.students").doesNotExist());
     }
@@ -341,5 +349,91 @@ class CourseRestControllerTest {
                 .andExpect(status().isNotFound());
 
         verify(enrollmentService, never()).getEnrollmentsInCourse(anyLong());
+    }
+
+    // --- Audit issue 19: course JSON shows only the teacher's id and name ---
+
+    /** The teacher's private fields must not appear under the given JSON path. */
+    private static org.springframework.test.web.servlet.ResultMatcher teacherIsPublicOnly(String teacher) {
+        return result -> {
+            for (String field : new String[]{"email", "password", "role", "status", "teacherApproved",
+                    "emailVerified", "profilePicture", "enrollments", "courses"}) {
+                jsonPath(teacher + "." + field).doesNotExist().match(result);
+            }
+            jsonPath(teacher + ".userId").value(2).match(result);
+            jsonPath(teacher + ".firstName").value("Grace").match(result);
+            jsonPath(teacher + ".lastName").value("Hopper").match(result);
+        };
+    }
+
+    @Test
+    @WithMockUser(username = STUDENT, roles = "STUDENT")
+    void getCourseById_shouldShowOnlyTheTeachersIdAndName() throws Exception {
+        Course course = courseWithEnrolledStudent();
+        course.setTopic("Java");
+        course.setDescription("Basics");
+        course.setLecturesInOrder(true);
+        given(courseService.getCourseById(1L)).willReturn(Optional.of(course));
+        given(courseAccessService.canViewCourse(course, STUDENT)).willReturn(true);
+
+        mockMvc.perform(get("/api/courses/{id}", 1).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(teacherIsPublicOnly("$.teacher"))
+                .andExpect(jsonPath("$.title").value("Published"))
+                .andExpect(jsonPath("$.topic").value("Java"))
+                .andExpect(jsonPath("$.description").value("Basics"))
+                .andExpect(jsonPath("$.passingGrade").value(50.0))
+                .andExpect(jsonPath("$.status").value("PUBLISHED"))
+                .andExpect(jsonPath("$.attendanceRequired").value(false))
+                .andExpect(jsonPath("$.lecturesInOrder").value(true))
+                .andExpect(jsonPath("$.enrollments").doesNotExist());
+    }
+
+    @Test
+    @WithMockUser(username = STUDENT, roles = "STUDENT")
+    void getAllCourses_shouldShowOnlyTheTeachersIdAndName() throws Exception {
+        given(courseService.getVisibleCourses(STUDENT, false)).willReturn(List.of(courseWithEnrolledStudent()));
+
+        mockMvc.perform(get("/api/courses").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(teacherIsPublicOnly("$[0].teacher"));
+    }
+
+    @Test
+    @WithMockUser(username = TEACHER, roles = "TEACHER")
+    void createCourse_shouldShowOnlyTheTeachersIdAndName() throws Exception {
+        given(courseService.createCourseAs(any(Course.class), org.mockito.ArgumentMatchers.eq(TEACHER)))
+                .willReturn(courseWithEnrolledStudent());
+
+        mockMvc.perform(post("/api/courses").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Mine\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(teacherIsPublicOnly("$.teacher"));
+    }
+
+    @Test
+    @WithMockUser(username = TEACHER, roles = "TEACHER")
+    void updateCourse_shouldShowOnlyTheTeachersIdAndName() throws Exception {
+        Course course = courseWithEnrolledStudent();
+        given(courseService.getCourseById(1L)).willReturn(Optional.of(course));
+        given(courseService.updateCourse(org.mockito.ArgumentMatchers.eq(1L), any(Course.class))).willReturn(course);
+
+        mockMvc.perform(put("/api/courses/{id}", 1).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Published\"}"))
+                .andExpect(status().isOk())
+                .andExpect(teacherIsPublicOnly("$.teacher"));
+    }
+
+    @Test
+    @WithMockUser(username = STUDENT, roles = "STUDENT")
+    void getCourseById_shouldAnswerANullTeacher_whenTheCourseHasNone() throws Exception {
+        Course course = course(1L, "Published", "PUBLISHED");
+        given(courseService.getCourseById(1L)).willReturn(Optional.of(course));
+        given(courseAccessService.canViewCourse(course, STUDENT)).willReturn(true);
+
+        mockMvc.perform(get("/api/courses/{id}", 1).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.courseId").value(1))
+                .andExpect(jsonPath("$.teacher").value(org.hamcrest.Matchers.nullValue()));
     }
 }

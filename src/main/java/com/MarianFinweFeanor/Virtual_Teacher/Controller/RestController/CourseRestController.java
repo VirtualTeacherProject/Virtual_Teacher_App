@@ -1,6 +1,7 @@
 package com.MarianFinweFeanor.Virtual_Teacher.Controller.RestController;
 
 import com.MarianFinweFeanor.Virtual_Teacher.Model.Course;
+import com.MarianFinweFeanor.Virtual_Teacher.Model.CourseResponse;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.EnrolledStudentResponse;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CourseAccessService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CourseService;
@@ -45,28 +46,30 @@ public class CourseRestController {
      * Approved teachers and admins only.
      */
     @PostMapping
-    public ResponseEntity<Course> createCourse(@Valid @RequestBody Course course, Principal principal) {
+    public ResponseEntity<CourseResponse> createCourse(@Valid @RequestBody Course course, Principal principal) {
         userService.ensureApprovedTeacher(principal.getName());
         Course saved = courseService.createCourseAs(course, principal.getName());
-        return ResponseEntity.status(HttpStatus.CREATED).body(saved);
+        return ResponseEntity.status(HttpStatus.CREATED).body(CourseResponse.from(saved));   // issue 19
     }
 
     // SCRUM-22: same visibility as the /courses page — published courses,
     // plus the caller's own drafts if they can manage courses.
     @GetMapping
-    public ResponseEntity<List<Course>> getAllCourses(Principal principal) {
+    public ResponseEntity<List<CourseResponse>> getAllCourses(Principal principal) {
         String email = principal == null ? null : principal.getName();
         boolean canManage = courseAccessService.canManageCourses(email);
-        return ok(courseService.getVisibleCourses(email, canManage));
+        return ok(courseService.getVisibleCourses(email, canManage).stream()
+                .map(CourseResponse::from)   // issue 19
+                .toList());
     }
 
     // SCRUM-22: a draft the caller may not view answers 404, like a missing course.
     @GetMapping("/{id}")
-    public ResponseEntity<Course> getCourseById(@PathVariable Long id, Principal principal) {
+    public ResponseEntity<CourseResponse> getCourseById(@PathVariable Long id, Principal principal) {
         String email = principal == null ? null : principal.getName();
         return courseService.getCourseById(id)
                 .filter(course -> courseAccessService.canViewCourse(course, email))
-                .map(ResponseEntity::ok)
+                .map(course -> ResponseEntity.ok(CourseResponse.from(course)))   // issue 19
                 .orElse(ResponseEntity.notFound().build());
     }
 
@@ -95,11 +98,11 @@ public class CourseRestController {
 
     }
     @PutMapping("/{id}")
-    public ResponseEntity<Course> updateCourse(@PathVariable Long id, @RequestBody Course updatedCourse,
-                                               Principal principal) {
+    public ResponseEntity<CourseResponse> updateCourse(@PathVariable Long id, @RequestBody Course updatedCourse,
+                                                       Principal principal) {
         ensureCanManage(id, principal);   // SCRUM-52
         Course course = courseService.updateCourse(id, updatedCourse);
-        return ResponseEntity.ok(course);
+        return ResponseEntity.ok(CourseResponse.from(course));   // issue 19
     }
 
     /** SCRUM-52: only the course's own teacher or an admin changes or deletes it. */
