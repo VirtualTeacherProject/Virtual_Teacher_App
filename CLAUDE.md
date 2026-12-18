@@ -12,8 +12,9 @@ Spring Boot 3.1.4 / Java 17 / Maven. The wrapper is script-only (`./mvnw` downlo
 ./mvnw test                                             # all tests
 ./mvnw test -Dtest=CourseServiceImplTest                # one test class
 ./mvnw test -Dtest=CourseServiceImplTest#methodName     # one test method
-./mvnw -B clean package                                 # what CI runs (.github/workflows/main.yml)
-./mvnw verify                                           # also writes the JaCoCo report to target/site/jacoco
+./mvnw -B clean verify                                  # what CI runs (.github/workflows/main.yml): tests, JaCoCo report
+                                                        # (target/site/jacoco) and the coverage check (Service package >= 80%
+                                                        # instruction and branch, else the build fails)
 ```
 
 ## Rules
