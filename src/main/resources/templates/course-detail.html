@@ -58,7 +58,7 @@
                             </a>
                         </li>
 
-                        <li><a class="dropdown-item" th:href="@{/logout}">Logout</a></li>
+                        <li><form th:action="@{/logout}" method="post"><button type="submit" class="dropdown-item">Logout</button></form></li>
                     </ul>
                 </li>
             </ul>

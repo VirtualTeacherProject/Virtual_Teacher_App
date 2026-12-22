@@ -8,6 +8,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -42,7 +43,7 @@ class SecurityRulesTest {
 
     @Test
     void savingLectureNotes_shouldRedirectAnonymousVisitorToLogin() throws Exception {
-        mockMvc.perform(post("/courses/1/lectures/1/notes").param("content", "x"))
+        mockMvc.perform(post("/courses/1/lectures/1/notes").with(csrf()).param("content", "x"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrlPattern("**/login"));
     }
@@ -50,15 +51,15 @@ class SecurityRulesTest {
     @Test
     @WithMockUser(roles = "STUDENT")
     void managingCourseResources_shouldBeForbidden_forStudent() throws Exception {
-        mockMvc.perform(post("/courses/1/resources")
+        mockMvc.perform(post("/courses/1/resources").with(csrf())
                         .param("title", "x").param("url", "https://example.com"))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(post("/courses/1/resources/1/delete")).andExpect(status().isForbidden());
+        mockMvc.perform(post("/courses/1/resources/1/delete").with(csrf())).andExpect(status().isForbidden());
     }
 
     @Test
     void managingCourseResources_shouldRedirectAnonymousVisitorToLogin() throws Exception {
-        mockMvc.perform(post("/courses/1/resources")
+        mockMvc.perform(post("/courses/1/resources").with(csrf())
                         .param("title", "x").param("url", "https://example.com"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrlPattern("**/login"));
@@ -66,7 +67,7 @@ class SecurityRulesTest {
 
     @Test
     void resourceRequest_shouldRedirectAnonymousVisitorToLogin() throws Exception {
-        mockMvc.perform(post("/courses/1/resource-requests").param("message", "x"))
+        mockMvc.perform(post("/courses/1/resource-requests").with(csrf()).param("message", "x"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrlPattern("**/login"));
     }
@@ -74,7 +75,7 @@ class SecurityRulesTest {
     @Test
     @WithMockUser(roles = "TEACHER")
     void resourceRequest_shouldBeForbidden_forTeacher() throws Exception {
-        mockMvc.perform(post("/courses/1/resource-requests").param("message", "x"))
+        mockMvc.perform(post("/courses/1/resource-requests").with(csrf()).param("message", "x"))
                 .andExpect(status().isForbidden());
     }
 
@@ -82,23 +83,23 @@ class SecurityRulesTest {
     @Test
     @WithMockUser(roles = "STUDENT")
     void managingResourceRequests_shouldBeForbidden_forStudent() throws Exception {
-        mockMvc.perform(post("/courses/1/resource-requests/1/status").param("status", "RESOLVED"))
+        mockMvc.perform(post("/courses/1/resource-requests/1/status").with(csrf()).param("status", "RESOLVED"))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(post("/courses/1/resource-requests/1/assign").param("assigneeId", "2"))
+        mockMvc.perform(post("/courses/1/resource-requests/1/assign").with(csrf()).param("assigneeId", "2"))
                 .andExpect(status().isForbidden());
     }
 
     @Test
     @WithMockUser(roles = "TEACHER")
     void answeringResourceRequest_shouldBeForbidden_forTeacher() throws Exception {
-        mockMvc.perform(post("/courses/1/resource-requests/1/response").param("response", "x"))
+        mockMvc.perform(post("/courses/1/resource-requests/1/response").with(csrf()).param("response", "x"))
                 .andExpect(status().isForbidden());
     }
 
     @Test
     void resourceRequestActions_shouldRedirectAnonymousVisitorToLogin() throws Exception {
         for (String action : new String[]{"status", "assign", "response"}) {
-            mockMvc.perform(post("/courses/1/resource-requests/1/" + action))
+            mockMvc.perform(post("/courses/1/resource-requests/1/" + action).with(csrf()))
                     .andExpect(status().is3xxRedirection())
                     .andExpect(redirectedUrlPattern("**/login"));
         }
@@ -173,14 +174,14 @@ class SecurityRulesTest {
     @Test
     @WithMockUser(roles = "STUDENT")
     void managingPrerequisites_shouldBeForbidden_forStudent() throws Exception {
-        mockMvc.perform(post("/courses/1/prerequisites").param("prerequisiteCourseId", "2"))
+        mockMvc.perform(post("/courses/1/prerequisites").with(csrf()).param("prerequisiteCourseId", "2"))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(post("/courses/1/prerequisites/2/delete")).andExpect(status().isForbidden());
+        mockMvc.perform(post("/courses/1/prerequisites/2/delete").with(csrf())).andExpect(status().isForbidden());
     }
 
     @Test
     void managingPrerequisites_shouldRedirectAnonymousVisitorToLogin() throws Exception {
-        mockMvc.perform(post("/courses/1/prerequisites").param("prerequisiteCourseId", "2"))
+        mockMvc.perform(post("/courses/1/prerequisites").with(csrf()).param("prerequisiteCourseId", "2"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrlPattern("**/login"));
     }
@@ -193,7 +194,7 @@ class SecurityRulesTest {
         mockMvc.perform(get("/courses/1/lectures/1/attendance"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrlPattern("**/login"));
-        mockMvc.perform(post("/courses/1/lectures/1/attendance").param("absent", "2"))
+        mockMvc.perform(post("/courses/1/lectures/1/attendance").with(csrf()).param("absent", "2"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrlPattern("**/login"));
     }
@@ -202,7 +203,7 @@ class SecurityRulesTest {
     @WithMockUser(roles = "STUDENT")
     void attendance_shouldBeForbidden_forStudent() throws Exception {
         mockMvc.perform(get("/courses/1/lectures/1/attendance")).andExpect(status().isForbidden());
-        mockMvc.perform(post("/courses/1/lectures/1/attendance").param("absent", "2"))
+        mockMvc.perform(post("/courses/1/lectures/1/attendance").with(csrf()).param("absent", "2"))
                 .andExpect(status().isForbidden());
     }
 
@@ -220,13 +221,13 @@ class SecurityRulesTest {
     @WithMockUser(roles = "STUDENT")
     void courseProgressAndLectureOrder_shouldBeForbidden_forStudent() throws Exception {
         mockMvc.perform(get("/courses/1/progress")).andExpect(status().isForbidden());
-        mockMvc.perform(post("/courses/1/lectures/1/move").param("direction", "up"))
+        mockMvc.perform(post("/courses/1/lectures/1/move").with(csrf()).param("direction", "up"))
                 .andExpect(status().isForbidden());
     }
 
     @Test
     void markingALectureFinished_shouldRedirectAnonymousVisitorToLogin() throws Exception {
-        mockMvc.perform(post("/courses/1/lectures/1/finish"))
+        mockMvc.perform(post("/courses/1/lectures/1/finish").with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrlPattern("**/login"));
     }
@@ -238,7 +239,7 @@ class SecurityRulesTest {
         mockMvc.perform(get("/referrals"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrlPattern("**/login"));
-        mockMvc.perform(post("/referrals").param("friendEmail", "fred@test.com"))
+        mockMvc.perform(post("/referrals").with(csrf()).param("friendEmail", "fred@test.com"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrlPattern("**/login"));
     }

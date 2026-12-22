@@ -54,7 +54,7 @@ Note that `EnrollmentMvcController` is mapped to `/courses` and is effectively t
 
 ### Security and roles
 
-`Config/SecurityConfig` defines a single filter chain: form login at `/login` (username is the user's **email**), CSRF disabled, method security enabled. Authorisation is enforced in three layers that must be kept in sync when adding a route:
+`Config/SecurityConfig` defines a single filter chain: form login at `/login` (username is the user's **email**), CSRF on, method security enabled. Authorisation is enforced in three layers that must be kept in sync when adding a route:
 
 1. URL matchers in `SecurityConfig` (order matters — `GET /courses/**` is `permitAll` early in the chain).
 2. `@PreAuthorize("hasAnyRole(...)")` on controller methods.
@@ -63,6 +63,8 @@ Note that `EnrollmentMvcController` is mapped to `/courses` and is effectively t
 Layer 3 exists because `ROLE_TEACHER` alone is not sufficient: users who register as teachers get `teacherApproved = false` and must be approved by an admin (`/admin/users/pending-teachers`). Admins always pass `ensureApprovedTeacher` and can use all teacher functionality.
 
 Course management additionally goes through `CourseAccessService.ensureCanManageCourse` (SCRUM-52): only the course's own teacher or an admin.
+
+**CSRF (audit issue 5).** Every web form needs the token: write forms with `th:action` (Thymeleaf then adds the hidden `_csrf` field) and use a POST form, never a link, for logout. `/api/**` and `/h2-console/**` are exempt; the `/api` exemption is safe only while every `/api` write takes a JSON body or is a PUT/DELETE and there is no CORS (see docs/backlog-audit.md, issue 5). MockMvc tests that run the security filters must send `.with(csrf())` on web POSTs.
 
 **Email verification (SCRUM-43).** New accounts start with `User.emailVerified = false` and get a one-time link (`/verify-email?token=…`, 24 h, table `user_tokens`). `Config/EmailVerificationFilter`, added to the chain after authorisation, refuses every non-GET/HEAD/OPTIONS request from an unverified user (web → redirect to `/verify-email?required`, `/api/**` → 403 JSON), so new write routes are covered automatically. Mail goes through `MailService`; without `spring.mail.host` (the local default) the email and its link are written to the log, so copy the link from the console when testing. Pre-existing accounts and the seeded admin are verified.
 

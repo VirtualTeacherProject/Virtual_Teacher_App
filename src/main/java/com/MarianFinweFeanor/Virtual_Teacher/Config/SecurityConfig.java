@@ -67,7 +67,13 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http)
             throws Exception {
         return http
-                .csrf(csrf -> csrf.disable())
+                // Audit issue 5: CSRF tokens on every web form (Thymeleaf adds them to th:action forms).
+                // /api/** is exempt: its writes only take JSON bodies, PUT or DELETE and there is no CORS,
+                // so another site cannot send them; revisit if that changes (docs/backlog-audit.md, issue 5).
+                // The local-only H2 console posts its own forms without a token.
+                .csrf(csrf -> csrf.ignoringRequestMatchers(
+                        new AntPathRequestMatcher("/api/**"),
+                        new AntPathRequestMatcher("/h2-console/**")))
                 .authorizeHttpRequests(auth -> auth
                         // 1) Public: home, login, register, H2 console
                         .requestMatchers(
