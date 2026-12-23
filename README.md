@@ -8,6 +8,9 @@ Virtual Teacher is an - WIP - online learning platform where students can **enro
 http://localhost:8080/swagger-ui/index.html#/
 ##
 
+## Database Diagrams
+The tables and their relationships: [docs/database.md](docs/database.md)
+
 ##  Features
 
 ✅ **User Authentication & Roles**  
