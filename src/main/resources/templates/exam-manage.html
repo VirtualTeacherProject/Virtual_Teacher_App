@@ -36,6 +36,19 @@
             <label class="form-label" for="minimumGrade">Minimum grade to enroll (%)</label>
             <input class="form-control mb-3" style="max-width: 10rem" type="number" id="minimumGrade" name="minimumGrade"
                    min="1" max="100" step="any" required th:value="${exam.minimumGrade}">
+            <!-- SCRUM-17 -->
+            <div class="row g-3 mb-3">
+                <div class="col-md-auto">
+                    <label class="form-label" for="opensAt">Starts (optional)</label>
+                    <input class="form-control" type="datetime-local" id="opensAt" name="opensAt"
+                           th:value="${exam.opensAt != null ? #temporals.format(exam.opensAt, 'yyyy-MM-dd''T''HH:mm') : ''}">
+                </div>
+                <div class="col-md-auto">
+                    <label class="form-label" for="closesAt">Ends (optional)</label>
+                    <input class="form-control" type="datetime-local" id="closesAt" name="closesAt"
+                           th:value="${exam.closesAt != null ? #temporals.format(exam.closesAt, 'yyyy-MM-dd''T''HH:mm') : ''}">
+                </div>
+            </div>
             <div class="form-check mb-3">
                 <input class="form-check-input" type="checkbox" id="active" name="active" value="true"
                        th:checked="${exam.active}">
@@ -43,10 +56,18 @@
             </div>
             <button class="btn btn-primary">Save</button>
             <div class="form-text">
+                Students can take the exam only between these times; leave one empty for no limit.
+                Students who passed can still enroll after the end.
                 Add the questions first, then tick the box. A new minimum grade counts for new attempts only.
             </div>
         </div>
     </form>
+
+    <!-- SCRUM-17 -->
+    <div class="alert alert-warning" id="exam-not-open" th:if="${exam.active and exam.window.name() != 'OPEN'}"
+         th:text="${exam.window.name() == 'UPCOMING'} ? 'The exam has not started yet, so nobody can take it.' : 'The exam is closed: students who have not passed cannot enroll. Move the end time or stop requiring the exam to let them in.'">
+        The exam is closed.
+    </div>
 
     <div class="alert alert-info" id="exam-locked" th:if="${locked}">
         Students have already taken this exam, so its questions can no longer change.

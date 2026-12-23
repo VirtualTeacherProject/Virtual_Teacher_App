@@ -220,9 +220,9 @@ class ExamMvcTest {
                         .param("minimumGrade", "70").param("active", "true"))
                 .andExpect(redirectedUrl("/courses/10/exam/manage"))
                 .andExpect(flash().attributeExists("msg"));
-        verify(examService).saveSettings(10L, TEACHER, 70.0, true);
+        verify(examService).saveSettings(10L, TEACHER, 70.0, null, null, true);
 
-        willThrow(new IllegalArgumentException("Bad.")).given(examService).saveSettings(10L, TEACHER, null, false);
+        willThrow(new IllegalArgumentException("Bad.")).given(examService).saveSettings(10L, TEACHER, null, null, null, false);
         mockMvc.perform(post("/courses/10/exam/manage").principal(teacher()))
                 .andExpect(flash().attribute("error", "Bad."));
     }
@@ -404,6 +404,65 @@ class ExamMvcTest {
         given(examService.isWaitingForGrading(10L, STUDENT)).willReturn(true);
         mockMvc.perform(get("/courses/10").principal(student()))
                 .andExpect(content().string(containsString("Entrance exam is being graded")))
+                .andExpect(content().string(not(containsString("/courses/10/enroll"))));
+    }
+
+    // --- SCRUM-17 ---------------------------------------------------------------------------
+
+    @Test
+    @WithMockUser(username = TEACHER, roles = "TEACHER")
+    void saveSettings_shouldReadTheTimes_andTreatEmptyAsNoLimit() throws Exception {
+        mockMvc.perform(post("/courses/10/exam/manage").principal(teacher())
+                        .param("minimumGrade", "70").param("opensAt", "2027-01-10T09:00").param("closesAt", ""))
+                .andExpect(flash().attributeExists("msg"));
+        verify(examService).saveSettings(10L, TEACHER, 70.0, LocalDateTime.of(2027, 1, 10, 9, 0), null, false);
+    }
+
+    @Test
+    @WithMockUser(username = TEACHER, roles = "TEACHER")
+    void managePage_shouldShowTheTimes_andWarnWhenNobodyCanTakeTheExam() throws Exception {
+        exam.setActive(true);
+        mockMvc.perform(get("/courses/10/exam/manage").principal(teacher()))
+                .andExpect(content().string(not(containsString("exam-not-open"))));
+
+        exam.setOpensAt(LocalDateTime.of(2020, 1, 10, 9, 0));
+        exam.setClosesAt(LocalDateTime.of(2020, 1, 11, 9, 30));
+        mockMvc.perform(get("/courses/10/exam/manage").principal(teacher()))
+                .andExpect(content().string(containsString("value=\"2020-01-10T09:00\"")))
+                .andExpect(content().string(containsString("value=\"2020-01-11T09:30\"")))
+                .andExpect(content().string(containsString("exam-not-open")))
+                .andExpect(content().string(containsString("The exam is closed")));
+    }
+
+    @Test
+    @WithMockUser(username = STUDENT, roles = "STUDENT")
+    void studentPages_shouldShowTheStart_andNoQuestionsBeforeIt() throws Exception {
+        exam.setActive(true);
+        exam.setOpensAt(LocalDateTime.of(2099, 1, 10, 9, 0));
+        given(examService.isBlockedByExam(10L, STUDENT)).willReturn(true);
+
+        mockMvc.perform(get("/courses/10/exam").principal(student()))
+                .andExpect(content().string(containsString("The exam has not started yet.")))
+                .andExpect(content().string(containsString("10 Jan 2099 09:00")))
+                .andExpect(content().string(not(containsString("What is 1"))))
+                .andExpect(content().string(not(containsString("exam-closed"))));
+        mockMvc.perform(get("/courses/10").principal(student()))
+                .andExpect(content().string(containsString("Entrance exam has not started")))
+                .andExpect(content().string(containsString("10 Jan 2099 09:00")));
+    }
+
+    @Test
+    @WithMockUser(username = STUDENT, roles = "STUDENT")
+    void studentPages_shouldSayThatTheExamIsClosed() throws Exception {
+        exam.setActive(true);
+        exam.setClosesAt(LocalDateTime.of(2020, 1, 11, 9, 0));
+        given(examService.isBlockedByExam(10L, STUDENT)).willReturn(true);
+
+        mockMvc.perform(get("/courses/10/exam").principal(student()))
+                .andExpect(content().string(containsString("The exam is closed.")))
+                .andExpect(content().string(not(containsString("exam-form"))));
+        mockMvc.perform(get("/courses/10").principal(student()))
+                .andExpect(content().string(containsString("Entrance exam is closed")))
                 .andExpect(content().string(not(containsString("/courses/10/enroll"))));
     }
 }

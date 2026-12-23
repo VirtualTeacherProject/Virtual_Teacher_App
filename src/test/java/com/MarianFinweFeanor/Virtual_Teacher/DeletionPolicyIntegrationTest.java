@@ -217,7 +217,7 @@ class DeletionPolicyIntegrationTest {
         em.getEntityManager().createQuery("update User u set u.teacherApproved = true").executeUpdate();
         examService.addQuestion(of.getCourseId(), manager, com.MarianFinweFeanor.Virtual_Teacher.Model.QuestionType.MCQ,
                 "1 + 1?", 1, java.util.List.of("2", "3"), java.util.List.of(0));
-        examService.saveSettings(of.getCourseId(), manager, 50.0, true);
+        examService.saveSettings(of.getCourseId(), manager, 50.0, null, null, true);
         flushAndClear();
         var question = (com.MarianFinweFeanor.Virtual_Teacher.Model.ChoiceQuestion)
                 examService.getActiveExam(of.getCourseId()).getQuestions().get(0);

@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -35,9 +36,26 @@ public class Exam {
     @Column(name = "active", nullable = false)
     private boolean active = false;
 
+    /** SCRUM-17: the exam can be taken from here on; null: from the start. */
+    @Column(name = "opens_at")
+    private LocalDateTime opensAt;
+
+    /** SCRUM-17: the exam can be taken until just before this moment; null: no end. */
+    @Column(name = "closes_at")
+    private LocalDateTime closesAt;
+
     @OneToMany(mappedBy = "exam", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("questionOrder")
     private List<ExamQuestion> questions = new ArrayList<>();
+
+    /** SCRUM-17: in the server's time, like every other date in the app. */
+    public ExamWindow getWindow() {
+        LocalDateTime now = LocalDateTime.now();
+        if (opensAt != null && now.isBefore(opensAt)) {
+            return ExamWindow.UPCOMING;
+        }
+        return closesAt != null && !now.isBefore(closesAt) ? ExamWindow.CLOSED : ExamWindow.OPEN;
+    }
 
     public int getTotalPoints() {
         return questions.stream().mapToInt(ExamQuestion::getPoints).sum();

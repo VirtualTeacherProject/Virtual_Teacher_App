@@ -200,6 +200,8 @@ class PostgresMigrationTest {
         // SCRUM-16 (V14)
         com.MarianFinweFeanor.Virtual_Teacher.Model.Exam exam = new com.MarianFinweFeanor.Virtual_Teacher.Model.Exam();
         exam.setCourse(course);
+        exam.setOpensAt(LocalDateTime.of(2027, 1, 10, 9, 0));   // SCRUM-17 (V16)
+        exam.setClosesAt(LocalDateTime.of(2027, 1, 11, 9, 0));
         com.MarianFinweFeanor.Virtual_Teacher.Model.MultipleChoiceQuestion question = new com.MarianFinweFeanor.Virtual_Teacher.Model.MultipleChoiceQuestion();
         question.setExam(exam);
         question.setText("1 + 1?");

@@ -26,6 +26,12 @@
     <p class="text-muted">
         <a th:href="@{/courses/{id}(id=${course.courseId})}" th:text="${course.title}">Course</a>
         · you need at least <strong th:text="${exam.minimumGrade + '%'}">50.0%</strong>
+        <br>
+        <!-- SCRUM-17 -->
+        <span id="exam-times" th:if="${exam.opensAt != null or exam.closesAt != null}">
+            <th:block th:if="${exam.opensAt != null}">From <strong th:text="${#temporals.format(exam.opensAt, 'dd MMM yyyy HH:mm')}">01 Jan 2027 10:00</strong></th:block>
+            <th:block th:if="${exam.closesAt != null}">until <strong th:text="${#temporals.format(exam.closesAt, 'dd MMM yyyy HH:mm')}">02 Jan 2027 10:00</strong></th:block>
+        </span>
     </p>
 
     <!-- Only the score is shown, never which answers were right: the exam can be taken again -->
@@ -44,11 +50,17 @@
     </div>
 
     <p id="exam-waiting" th:if="${waiting}">
-        Your teacher still has to grade your open answers. If you do not pass, you can take the exam again then.
+        Your teacher still has to grade your open answers. If you do not pass, you can take the exam again while it is open.
         <a th:href="@{/courses/{id}(id=${course.courseId})}">Back to the course</a>
     </p>
 
-    <p id="exam-closed" th:if="${!canTake and !waiting}">
+    <!-- SCRUM-17: before the start and after the end -->
+    <p id="exam-window" th:if="${!waiting and exam.window.name() != 'OPEN'}">
+        <span th:text="${exam.window.name() == 'UPCOMING'} ? 'The exam has not started yet.' : 'The exam is closed.'">The exam is closed.</span>
+        <a th:href="@{/courses/{id}(id=${course.courseId})}">Back to the course</a>
+    </p>
+
+    <p id="exam-closed" th:if="${!canTake and !waiting and exam.window.name() == 'OPEN'}">
         You do not need to take this exam.
         <a th:href="@{/courses/{id}(id=${course.courseId})}">Back to the course</a>
     </p>
@@ -81,7 +93,7 @@
                 </th:block>
             </div>
         </fieldset>
-        <p class="text-muted small">Unanswered questions get no points. If you do not pass, you can try again.</p>
+        <p class="text-muted small">Unanswered questions get no points. If you do not pass, you can try again while the exam is open.</p>
         <button class="btn btn-success">Submit exam</button>
     </form>
 </div>

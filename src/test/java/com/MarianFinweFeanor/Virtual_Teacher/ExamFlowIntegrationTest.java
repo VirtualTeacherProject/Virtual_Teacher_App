@@ -13,6 +13,7 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -57,7 +58,7 @@ class ExamFlowIntegrationTest {
         flushAndClear();
         examService.addQuestion(courseId, TEACHER, QuestionType.MCQ, "2 + 2?", 3, List.of("5", "4"), List.of(1));
         flushAndClear();
-        examService.saveSettings(courseId, TEACHER, 60.0, true);
+        examService.saveSettings(courseId, TEACHER, 60.0, null, null, true);
         flushAndClear();
 
         assertThat(examService.getActiveExam(courseId).getQuestions())
@@ -102,7 +103,7 @@ class ExamFlowIntegrationTest {
     void anOpenAnswerWaitsForTheTeacher_thenDecidesTheResult() {
         examService.addQuestion(courseId, TEACHER, QuestionType.MSQ, "Even?", 1, List.of("2", "3", "4"), List.of(0, 2));
         examService.addQuestion(courseId, TEACHER, QuestionType.OEQ, "Why?", 3, List.of(), null);
-        examService.saveSettings(courseId, TEACHER, 60.0, true);
+        examService.saveSettings(courseId, TEACHER, 60.0, null, null, true);
         flushAndClear();
 
         List<ExamQuestion> questions = examService.getActiveExam(courseId).getQuestions();
@@ -126,6 +127,27 @@ class ExamFlowIntegrationTest {
 
         assertThat(attemptRepository.findById(attemptId).orElseThrow().getScore()).isEqualTo(75.0);
         assertThat(examService.countAttemptsToGrade(courseId)).isZero();
+        enrollmentService.enroll(ANNA, courseId);
+        assertThat(enrollmentService.isEnrolled(ANNA, courseId)).isTrue();
+    }
+
+    // SCRUM-17
+    @Test
+    void afterTheEnd_onlyAStudentWhoPassedCanEnroll() {
+        user("boris@test.com", UserRole.STUDENT);
+        examService.addQuestion(courseId, TEACHER, QuestionType.MCQ, "1 + 1?", 1, List.of("2", "3"), List.of(0));
+        LocalDateTime now = LocalDateTime.now();
+        examService.saveSettings(courseId, TEACHER, 60.0, now.minusHours(1), now.plusHours(1), true);
+        flushAndClear();
+        examService.submit(courseId, ANNA, answers("2"));
+        examService.saveSettings(courseId, TEACHER, 60.0, now.minusHours(1), now.minusMinutes(1), true);
+        flushAndClear();
+
+        assertThat(examService.getActiveExam(courseId).getWindow()).isEqualTo(ExamWindow.CLOSED);
+        assertThatThrownBy(() -> examService.submit(courseId, "boris@test.com", answers("2")))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> enrollmentService.enroll("boris@test.com", courseId))
+                .isInstanceOf(IllegalStateException.class);
         enrollmentService.enroll(ANNA, courseId);
         assertThat(enrollmentService.isEnrolled(ANNA, courseId)).isTrue();
     }

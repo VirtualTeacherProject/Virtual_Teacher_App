@@ -33,6 +33,9 @@ import java.util.stream.Collectors;
 public class ExamServiceImpl implements ExamService {
 
     static final String BAD_MINIMUM = "The minimum grade must be between 1 and 100.";
+    static final String BAD_WINDOW = "The end time must be after the start time.";
+    static final String NOT_OPEN = "The exam has not started yet.";
+    static final String CLOSED = "The exam is closed. Your answers were not saved.";
     static final String NO_QUESTIONS = "Add at least one question before requiring the exam.";
     static final String STILL_ACTIVE = "Stop requiring the exam before changing its questions.";
     static final String LOCKED = "Students have already taken this exam, so its questions can no longer change.";
@@ -90,16 +93,22 @@ public class ExamServiceImpl implements ExamService {
     }
 
     @Override
-    public void saveSettings(Long courseId, String managerEmail, Double minimumGrade, boolean active) {
+    public void saveSettings(Long courseId, String managerEmail, Double minimumGrade,
+                             LocalDateTime opensAt, LocalDateTime closesAt, boolean active) {
         Exam exam = getManagedExam(courseId, managerEmail);
         // written this way round so that NaN is refused too
         if (minimumGrade == null || !(minimumGrade >= 1 && minimumGrade <= 100)) {
             throw new IllegalArgumentException(BAD_MINIMUM);
         }
+        if (opensAt != null && closesAt != null && !closesAt.isAfter(opensAt)) {
+            throw new IllegalArgumentException(BAD_WINDOW);
+        }
         if (active && exam.getQuestions().isEmpty()) {
             throw new IllegalArgumentException(NO_QUESTIONS);
         }
         exam.setMinimumGrade(minimumGrade);
+        exam.setOpensAt(opensAt);
+        exam.setClosesAt(closesAt);
         exam.setActive(active);
         saveIfNew(exam);
     }
@@ -254,7 +263,8 @@ public class ExamServiceImpl implements ExamService {
     @Transactional(readOnly = true)
     public boolean canTakeExam(Long courseId, String userEmail) {
         Exam exam = getActiveExam(courseId);
-        return !courseAccessService.canManageCourse(exam.getCourse(), userEmail)
+        return exam.getWindow() == ExamWindow.OPEN
+                && !courseAccessService.canManageCourse(exam.getCourse(), userEmail)
                 && !enrollmentRepository.existsByStudent_EmailAndCourse_CourseId(userEmail, courseId)
                 && !hasPassed(courseId, userEmail)
                 && !isWaitingForGrading(courseId, userEmail);
@@ -269,6 +279,10 @@ public class ExamServiceImpl implements ExamService {
     @Override
     public ExamAttempt submit(Long courseId, String userEmail, Map<Long, List<String>> answers) {
         Exam exam = getActiveExam(courseId);
+        ExamWindow window = exam.getWindow();   // SCRUM-17
+        if (window != ExamWindow.OPEN) {
+            throw new IllegalStateException(window == ExamWindow.UPCOMING ? NOT_OPEN : CLOSED);
+        }
         if (!canTakeExam(courseId, userEmail)) {
             throw new IllegalStateException(CANNOT_TAKE);
         }

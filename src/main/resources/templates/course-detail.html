@@ -191,9 +191,12 @@
                 <!-- SCRUM-16: entrance exam not passed yet -->
                 <a sec:authorize="hasRole('STUDENT')" id="take-exam-link" class="btn btn-success"
                    th:if="${!enrolled and #sets.isEmpty(missingRequiredIds) and blockedByExam and course.status == 'PUBLISHED'}"
-                   th:classappend="${examWaiting} ? 'disabled'"
+                   th:with="examWindow=${entranceExam != null ? entranceExam.window.name() : 'OPEN'}"
+                   th:classappend="${examWaiting or examWindow != 'OPEN'} ? 'disabled'"
                    th:href="@{/courses/{id}/exam(id=${course.courseId})}"
-                   th:text="${examWaiting} ? 'Entrance exam is being graded' : 'Take the entrance exam'">
+                   th:text="${examWaiting ? 'Entrance exam is being graded'
+                       : (examWindow == 'UPCOMING' ? 'Entrance exam has not started'
+                       : (examWindow == 'CLOSED' ? 'Entrance exam is closed' : 'Take the entrance exam'))}">
                     Take the entrance exam
                 </a>
 
@@ -226,6 +229,11 @@
                 This course has an entrance exam. You need at least
                 <strong th:text="${#numbers.formatDecimal(entranceExam.minimumGrade, 1, 'NONE', 0, 'POINT') + '%'}">50%</strong>
                 to enroll.
+                <!-- SCRUM-17 -->
+                <span id="exam-times" th:if="${entranceExam.opensAt != null or entranceExam.closesAt != null}">
+                    <th:block th:if="${entranceExam.opensAt != null}">From <strong th:text="${#temporals.format(entranceExam.opensAt, 'dd MMM yyyy HH:mm')}">01 Jan 2027 10:00</strong></th:block>
+                    <th:block th:if="${entranceExam.closesAt != null}">until <strong th:text="${#temporals.format(entranceExam.closesAt, 'dd MMM yyyy HH:mm')}">02 Jan 2027 10:00</strong></th:block>
+                </span>
                 <span class="badge text-bg-success" id="exam-passed" sec:authorize="hasRole('STUDENT')"
                       th:unless="${blockedByExam}">✓ Passed</span>
                 <a th:if="${currentUserData['email'] == ''}" th:href="@{/login}">Log in to take it</a>

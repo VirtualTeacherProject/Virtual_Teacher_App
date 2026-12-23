@@ -4,6 +4,7 @@ import com.MarianFinweFeanor.Virtual_Teacher.Model.Exam;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.ExamAttempt;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.QuestionType;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -19,8 +20,12 @@ public interface ExamService {
     /** The exam to manage; an unsaved one with the defaults when the course has none yet. */
     Exam getManagedExam(Long courseId, String managerEmail);
 
-    /** Sets the minimum grade and whether the exam is required; creates the exam on first use. */
-    void saveSettings(Long courseId, String managerEmail, Double minimumGrade, boolean active);
+    /**
+     * Sets the minimum grade, the start and end time (SCRUM-17; null: no limit) and
+     * whether the exam is required; creates the exam on first use.
+     */
+    void saveSettings(Long courseId, String managerEmail, Double minimumGrade,
+                      LocalDateTime opensAt, LocalDateTime closesAt, boolean active);
 
     /**
      * Blank options are ignored; correctOptions are indexes into the given list.
@@ -48,8 +53,9 @@ public interface ExamService {
     Exam getActiveExam(Long courseId);
 
     /**
-     * False for managers, enrolled students, students who have already passed and
-     * students whose last attempt still waits for grading.
+     * False outside the exam's start and end time (SCRUM-17), for managers, enrolled
+     * students, students who have already passed and students whose last attempt
+     * still waits for grading.
      */
     boolean canTakeExam(Long courseId, String userEmail);
 

@@ -13,6 +13,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
 
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -86,7 +87,7 @@ class ExamServiceImplTest {
         doThrow(new AccessDeniedException("no")).when(courseAccessService).ensureCanManageCourse(course, TEACHER);
 
         assertThatThrownBy(() -> service.getManagedExam(10L, TEACHER)).isInstanceOf(AccessDeniedException.class);
-        assertThatThrownBy(() -> service.saveSettings(10L, TEACHER, 50.0, false)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> service.saveSettings(10L, TEACHER, 50.0, null, null, false)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> add("Q", 1, List.of("a", "b"), 0)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> service.deleteQuestion(10L, 1L, TEACHER)).isInstanceOf(AccessDeniedException.class);
         assertThat(exam.getQuestions()).isEmpty();
@@ -101,7 +102,7 @@ class ExamServiceImplTest {
     void saveSettings_shouldCreateTheExam_onFirstUse() {
         when(examRepository.findByCourse_CourseId(10L)).thenReturn(Optional.empty());
 
-        service.saveSettings(10L, TEACHER, 70.0, false);
+        service.saveSettings(10L, TEACHER, 70.0, null, null, false);
 
         verify(examRepository).save(argThat(e -> e.getCourse() == course && e.getMinimumGrade() == 70.0 && !e.isActive()));
     }
@@ -109,19 +110,19 @@ class ExamServiceImplTest {
     @Test
     void saveSettings_shouldRefuseABadMinimumGrade() {
         for (Double bad : Arrays.asList(null, 0.0, 100.5, Double.NaN)) {
-            assertThatThrownBy(() -> service.saveSettings(10L, TEACHER, bad, false))
+            assertThatThrownBy(() -> service.saveSettings(10L, TEACHER, bad, null, null, false))
                     .hasMessage(ExamServiceImpl.BAD_MINIMUM);
         }
     }
 
     @Test
     void saveSettings_shouldActivateOnlyAnExamWithQuestions() {
-        assertThatThrownBy(() -> service.saveSettings(10L, TEACHER, 50.0, true))
+        assertThatThrownBy(() -> service.saveSettings(10L, TEACHER, 50.0, null, null, true))
                 .hasMessage(ExamServiceImpl.NO_QUESTIONS);
         assertThat(exam.isActive()).isFalse();
 
         question(1, 1);
-        service.saveSettings(10L, TEACHER, 50.0, true);
+        service.saveSettings(10L, TEACHER, 50.0, null, null, true);
         assertThat(exam.isActive()).isTrue();
     }
 
@@ -496,5 +497,79 @@ class ExamServiceImplTest {
 
         assertThat(service.getAttemptsToGrade(10L, TEACHER)).isEqualTo(attempts);
         assertThat(service.countAttemptsToGrade(10L)).isEqualTo(1);
+    }
+
+    // --- SCRUM-17: start and end time ------------------------------------------------
+
+    /** Minutes from now; empty: no limit. */
+    private static LocalDateTime in(Integer minutes) {
+        return minutes == null ? null : LocalDateTime.now().plusMinutes(minutes);
+    }
+
+    @ParameterizedTest
+    @CsvSource({",, OPEN", "-5, 5, OPEN", "-5,, OPEN", ", 5, OPEN", "5,, UPCOMING", "5, 10, UPCOMING",
+            ", -5, CLOSED", "-10, -5, CLOSED", ", 0, CLOSED", "0,, OPEN"})
+    void window_shouldFollowTheTimes(Integer opens, Integer closes, ExamWindow expected) {
+        exam.setOpensAt(in(opens));
+        exam.setClosesAt(in(closes));
+        assertThat(exam.getWindow()).isEqualTo(expected);
+    }
+
+    @Test
+    void saveSettings_shouldStoreAndClearTheTimes() {
+        LocalDateTime start = LocalDateTime.of(2027, 1, 10, 9, 0);
+        service.saveSettings(10L, TEACHER, 50.0, start, start.plusDays(1), false);
+        assertThat(exam.getOpensAt()).isEqualTo(start);
+        assertThat(exam.getClosesAt()).isEqualTo(start.plusDays(1));
+
+        service.saveSettings(10L, TEACHER, 50.0, null, null, false);
+        assertThat(exam.getOpensAt()).isNull();
+        assertThat(exam.getClosesAt()).isNull();
+    }
+
+    @Test
+    void saveSettings_shouldRefuseAnEndThatIsNotAfterTheStart() {
+        LocalDateTime start = LocalDateTime.of(2027, 1, 10, 9, 0);
+        for (LocalDateTime end : List.of(start, start.minusMinutes(1))) {
+            assertThatThrownBy(() -> service.saveSettings(10L, TEACHER, 80.0, start, end, false))
+                    .hasMessage(ExamServiceImpl.BAD_WINDOW);
+        }
+        assertThat(exam.getOpensAt()).isNull();
+        assertThat(exam.getMinimumGrade()).isEqualTo(50.0);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"5,, The exam has not started yet.", ", -5, The exam is closed. Your answers were not saved."})
+    void submit_shouldBeRefused_outsideTheWindow(Integer opens, Integer closes, String message) {
+        exam.setActive(true);
+        exam.setOpensAt(in(opens));
+        exam.setClosesAt(in(closes));
+        question(1, 1);
+
+        assertThat(service.canTakeExam(10L, STUDENT)).isFalse();
+        assertThatThrownBy(() -> service.submit(10L, STUDENT, Map.of(1L, List.of("11"))))
+                .isInstanceOf(IllegalStateException.class).hasMessage(message);
+        verify(attemptRepository, never()).save(any());
+    }
+
+    @Test
+    void submit_shouldWork_insideTheWindow() {
+        exam.setActive(true);
+        exam.setOpensAt(in(-5));
+        exam.setClosesAt(in(5));
+        question(1, 1);
+
+        assertThat(service.canTakeExam(10L, STUDENT)).isTrue();
+        assertThat(service.submit(10L, STUDENT, Map.of(1L, List.of("11"))).isPassed()).isTrue();
+    }
+
+    @Test
+    void gradeAttempt_shouldStillWork_afterTheEnd() {
+        ExamAttempt attempt = waitingAttempt();
+        exam.setClosesAt(in(-5));
+
+        service.gradeAttempt(10L, 5L, TEACHER, Map.of(50L, 3.0));
+
+        assertThat(attempt.isPassed()).isTrue();
     }
 }

@@ -9,6 +9,7 @@ import com.MarianFinweFeanor.Virtual_Teacher.Model.QuestionType;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CourseAccessService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.ExamService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.UserService;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.security.Principal;
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -115,17 +117,21 @@ public class ExamMvcController {
         return "exam-manage";
     }
 
-    /** POST /courses/{courseId}/exam/manage (TEACHER/ADMIN): minimum grade and on/off */
+    /** POST /courses/{courseId}/exam/manage (TEACHER/ADMIN): minimum grade, times and on/off */
     @PostMapping("/manage")
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
     public String saveSettings(@PathVariable Long courseId,
                                @RequestParam(required = false) Double minimumGrade,
+                               @RequestParam(required = false)
+                               @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime opensAt,
+                               @RequestParam(required = false)
+                               @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime closesAt,
                                @RequestParam(defaultValue = "false") boolean active,
                                Principal principal,
                                RedirectAttributes ra) {
         userService.ensureApprovedTeacher(principal.getName());
         try {
-            examService.saveSettings(courseId, principal.getName(), minimumGrade, active);
+            examService.saveSettings(courseId, principal.getName(), minimumGrade, opensAt, closesAt, active);
             ra.addFlashAttribute("msg", active
                     ? "Saved. Students must now pass the exam before enrolling."
                     : "Saved. The exam is not required.");
