@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
@@ -44,6 +45,9 @@ public class ExamServiceImpl implements ExamService {
             + "or wait for your last attempt to be graded.";
     static final String ALREADY_GRADED = "This attempt has already been graded.";
     static final String NOT_PASSED = "Pass the entrance exam before enrolling.";
+
+    /** SCRUM-33: the exam page submits itself at the end; this is for the way to the server. */
+    static final Duration GRACE = Duration.ofSeconds(30);
 
     private final ExamRepository examRepository;
     private final ExamAttemptRepository attemptRepository;
@@ -263,8 +267,13 @@ public class ExamServiceImpl implements ExamService {
     @Transactional(readOnly = true)
     public boolean canTakeExam(Long courseId, String userEmail) {
         Exam exam = getActiveExam(courseId);
-        return exam.getWindow() == ExamWindow.OPEN
-                && !courseAccessService.canManageCourse(exam.getCourse(), userEmail)
+        return exam.getWindow() == ExamWindow.OPEN && isEligible(exam, userEmail);
+    }
+
+    /** Whether the user may take the exam at all, whatever the time is. */
+    private boolean isEligible(Exam exam, String userEmail) {
+        Long courseId = exam.getCourse().getCourseId();
+        return !courseAccessService.canManageCourse(exam.getCourse(), userEmail)
                 && !enrollmentRepository.existsByStudent_EmailAndCourse_CourseId(userEmail, courseId)
                 && !hasPassed(courseId, userEmail)
                 && !isWaitingForGrading(courseId, userEmail);
@@ -280,10 +289,13 @@ public class ExamServiceImpl implements ExamService {
     public ExamAttempt submit(Long courseId, String userEmail, Map<Long, List<String>> answers) {
         Exam exam = getActiveExam(courseId);
         ExamWindow window = exam.getWindow();   // SCRUM-17
-        if (window != ExamWindow.OPEN) {
-            throw new IllegalStateException(window == ExamWindow.UPCOMING ? NOT_OPEN : CLOSED);
+        if (window == ExamWindow.UPCOMING) {
+            throw new IllegalStateException(NOT_OPEN);
         }
-        if (!canTakeExam(courseId, userEmail)) {
+        if (window == ExamWindow.CLOSED && !LocalDateTime.now().isBefore(exam.getClosesAt().plus(GRACE))) {
+            throw new IllegalStateException(CLOSED);
+        }
+        if (!isEligible(exam, userEmail)) {
             throw new IllegalStateException(CANNOT_TAKE);
         }
         User student = userRepository.findByEmail(userEmail)

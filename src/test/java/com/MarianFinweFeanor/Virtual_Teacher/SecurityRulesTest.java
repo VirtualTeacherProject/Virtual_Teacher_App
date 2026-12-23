@@ -191,7 +191,7 @@ class SecurityRulesTest {
     @Test
     void entranceExam_shouldRedirectAnonymousVisitorToLogin() throws Exception {
         // GET too: the exam must not fall under the public GET /courses/** rule
-        for (String url : new String[]{"/courses/1/exam", "/courses/1/exam/manage"}) {
+        for (String url : new String[]{"/courses/1/exam", "/courses/1/exam/time-left", "/courses/1/exam/manage"}) {
             mockMvc.perform(get(url))
                     .andExpect(status().is3xxRedirection())
                     .andExpect(redirectedUrlPattern("**/login"));

@@ -65,6 +65,14 @@
         <a th:href="@{/courses/{id}(id=${course.courseId})}">Back to the course</a>
     </p>
 
+    <!-- SCRUM-33: filled in and shown by the script below, only when the exam has an end -->
+    <div id="exam-countdown" class="alert alert-info sticky-top py-2" role="timer" hidden th:if="${canTake}"
+         th:data-seconds-left="${exam.secondsLeft}"
+         th:data-url="@{/courses/{id}/exam/time-left(id=${course.courseId})}">
+        Time left: <strong id="time-left"></strong>.
+        Your answers are submitted automatically when the time is up.
+    </div>
+
     <form id="exam-form" method="post" th:if="${canTake}"
           th:action="@{/courses/{id}/exam(id=${course.courseId})}">
         <fieldset class="card shadow-sm mb-3" th:each="question, stat : ${exam.questions}">
@@ -97,5 +105,74 @@
         <button class="btn btn-success">Submit exam</button>
     </form>
 </div>
+
+<!-- SCRUM-33: counts down in the server's time and submits the answers at the end -->
+<script th:if="${canTake}">
+    (function () {
+        const CHECK_EVERY = 30 * 1000;
+        const DAY = 24 * 60 * 60;
+        const box = document.getElementById('exam-countdown');
+        const text = document.getElementById('time-left');
+        const form = document.getElementById('exam-form');
+        let end = null;      // on this computer's clock, but always set from the seconds the server gave
+        let timer = null;
+        let done = false;
+
+        function setLeft(seconds) {
+            clearTimeout(timer);
+            end = seconds === null ? null : Date.now() + seconds * 1000;
+            box.hidden = end === null;
+            // a browser timer overflows after 24 days and would fire at once;
+            // a later end gets its timer from one of the regular checks
+            if (end !== null && seconds < 20 * DAY) {
+                timer = setTimeout(finish, seconds * 1000);
+            }
+            show();
+        }
+
+        function show() {
+            if (end === null) {
+                return;
+            }
+            const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+            const two = n => String(n).padStart(2, '0');
+            const days = Math.floor(left / DAY);
+            text.textContent = (days > 0 ? days + ' d ' : '')
+                + two(Math.floor(left % DAY / 3600)) + ':' + two(Math.floor(left % 3600 / 60)) + ':' + two(left % 60);
+            box.classList.toggle('alert-info', left > 60);
+            box.classList.toggle('alert-danger', left <= 60);
+        }
+
+        function finish() {
+            if (done) {
+                return;
+            }
+            done = true;
+            const answered = [...new FormData(form)]
+                .some(([name, value]) => name.startsWith('question_') && value.trim() !== '');
+            if (answered) {
+                form.submit();
+            } else {
+                location.reload();   // nothing to grade: only show that the exam is closed
+            }
+        }
+
+        async function check() {
+            try {
+                const response = await fetch(box.dataset.url);
+                if (response.ok && !response.redirected && !done) {
+                    setLeft((await response.json()).secondsLeft);
+                }
+            } catch (e) {
+                // offline for a moment: keep counting with what we know
+            }
+        }
+
+        form.addEventListener('submit', () => { done = true; });
+        setLeft(box.dataset.secondsLeft === undefined ? null : Number(box.dataset.secondsLeft));
+        setInterval(show, 1000);
+        setInterval(check, CHECK_EVERY);
+    })();
+</script>
 </body>
 </html>

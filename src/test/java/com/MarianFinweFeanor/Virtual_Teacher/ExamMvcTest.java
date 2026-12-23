@@ -106,6 +106,7 @@ class ExamMvcTest {
 
     private static ExamAttempt attempt(Double score, boolean passed) {
         ExamAttempt attempt = new ExamAttempt();
+        attempt.setExam(new Exam());
         attempt.setScore(score);
         attempt.setPassed(passed);
         attempt.setSubmittedAt(LocalDateTime.of(2026, 12, 23, 10, 0));
@@ -464,5 +465,42 @@ class ExamMvcTest {
         mockMvc.perform(get("/courses/10").principal(student()))
                 .andExpect(content().string(containsString("Entrance exam is closed")))
                 .andExpect(content().string(not(containsString("/courses/10/enroll"))));
+    }
+
+    // --- SCRUM-33 ---------------------------------------------------------------------------
+
+    @Test
+    @WithMockUser(username = STUDENT, roles = "STUDENT")
+    void examPage_shouldCarryTheSecondsLeft_onlyWhenTheExamHasAnEnd() throws Exception {
+        given(examService.canTakeExam(10L, STUDENT)).willReturn(true);
+        mockMvc.perform(get("/courses/10/exam").principal(student()))
+                .andExpect(content().string(containsString("exam-countdown")))
+                .andExpect(content().string(not(containsString("data-seconds-left"))));
+
+        exam.setClosesAt(LocalDateTime.now().plusHours(1));
+        mockMvc.perform(get("/courses/10/exam").principal(student()))
+                .andExpect(content().string(containsString("data-seconds-left=\"3")))
+                .andExpect(content().string(containsString("data-url=\"/courses/10/exam/time-left\"")));
+    }
+
+    @Test
+    @WithMockUser(username = STUDENT, roles = "STUDENT")
+    void timeLeft_shouldBeJson() throws Exception {
+        mockMvc.perform(get("/courses/10/exam/time-left").principal(student()))
+                .andExpect(status().isOk())
+                .andExpect(content().json("{\"secondsLeft\":null}"));
+        exam.setClosesAt(LocalDateTime.of(2020, 1, 1, 9, 0));
+        mockMvc.perform(get("/courses/10/exam/time-left").principal(student()))
+                .andExpect(content().json("{\"secondsLeft\":0}"));
+    }
+
+    @Test
+    @WithMockUser(username = STUDENT, roles = "STUDENT")
+    void submit_shouldNotOfferARetake_onceTheExamIsClosed() throws Exception {
+        ExamAttempt failed = attempt(10.0, false);
+        failed.getExam().setClosesAt(LocalDateTime.of(2020, 1, 1, 9, 0));
+        given(examService.submit(any(), any(), any())).willReturn(failed);
+        mockMvc.perform(post("/courses/10/exam").principal(student()))
+                .andExpect(flash().attribute("error", "You scored 10.0%. The exam is closed now."));
     }
 }

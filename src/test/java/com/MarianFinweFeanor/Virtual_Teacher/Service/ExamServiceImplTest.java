@@ -572,4 +572,43 @@ class ExamServiceImplTest {
 
         assertThat(attempt.isPassed()).isTrue();
     }
+
+    // --- SCRUM-33: closing at the end ---------------------------------------------------
+
+    @ParameterizedTest
+    @CsvSource({"1, true", "20, true", "40, false"})
+    void submit_shouldAllowAShortDelayAfterTheEnd(int secondsLate, boolean accepted) {
+        exam.setActive(true);
+        exam.setClosesAt(LocalDateTime.now().minusSeconds(secondsLate));
+        question(1, 1);
+
+        assertThat(service.canTakeExam(10L, STUDENT)).isFalse();   // the page never opens after the end
+        if (accepted) {
+            assertThat(service.submit(10L, STUDENT, Map.of(1L, List.of("11"))).isPassed()).isTrue();
+        } else {
+            assertThatThrownBy(() -> service.submit(10L, STUDENT, Map.of(1L, List.of("11"))))
+                    .hasMessage(ExamServiceImpl.CLOSED);
+        }
+    }
+
+    @Test
+    void submit_shouldStillCheckTheStudent_duringTheDelay() {
+        exam.setActive(true);
+        exam.setClosesAt(LocalDateTime.now().minusSeconds(1));
+        question(1, 1);
+        when(attemptRepository.existsByExam_Course_CourseIdAndStudent_EmailAndPassedTrue(10L, STUDENT)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.submit(10L, STUDENT, Map.of())).hasMessage(ExamServiceImpl.CANNOT_TAKE);
+    }
+
+    @Test
+    void secondsLeft_shouldCountToTheEnd_andStopAtZero() {
+        assertThat(exam.getSecondsLeft()).isNull();
+        exam.setClosesAt(in(-5));
+        assertThat(exam.getSecondsLeft()).isZero();
+        exam.setClosesAt(in(5));
+        assertThat(exam.getSecondsLeft()).isBetween(295L, 300L);
+        exam.setClosesAt(LocalDateTime.now().plusNanos(300_000_000));
+        assertThat(exam.getSecondsLeft()).isLessThanOrEqualTo(1L);
+    }
 }

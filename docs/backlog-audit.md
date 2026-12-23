@@ -12,9 +12,9 @@ Sizes: **S** = up to a day, **M** = 2–4 days, **L** = a week or more, for one 
 
 | Status | Count | Tickets |
 |---|---|---|
-| DONE | 39 | 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 27, 28, 29, 31, 34, 35, 36, 41 (duplicate of 20), 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54 |
+| DONE | 40 | 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 27, 28, 29, 31, 33, 34, 35, 36, 41 (duplicate of 20), 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54 |
 | PARTIAL | 2 | 13, 40 |
-| NOT STARTED | 8 | 26, 30, 32, 33, 37, 39, plus 14 and 38 (requirements unclear) |
+| NOT STARTED | 7 | 26, 30, 32, 37, 39, plus 14 and 38 (requirements unclear) |
 
 ### Status changes since the 2026-11-16 audit
 
@@ -25,7 +25,7 @@ Sizes: **S** = up to a day, **M** = 2–4 days, **L** = a week or more, for one 
 | SCRUM-12 | PARTIAL | DONE | `d8bf3d1`, `c1759c8` [`eca7feb`] |
 | SCRUM-15 | NOT STARTED | DONE | `d8bf3d1`, `e695d8b` [`eca7feb`] |
 | SCRUM-16 | NOT STARTED | DONE | `fa98816` (2026-12-23) |
-| SCRUM-17 | NOT STARTED | DONE | `feature/SCRUM-17-exam-window` (2026-12-23) |
+| SCRUM-17 | NOT STARTED | DONE | `476ae29` (2026-12-23) |
 | SCRUM-18 | NOT STARTED | DONE | `56a329a` (2026-12-23) |
 | SCRUM-19 | PARTIAL | DONE | `cfe08f6` [`eca7feb`] |
 | SCRUM-20 | NOT STARTED | DONE | `a0d77bc` [`1490a55`] |
@@ -34,6 +34,7 @@ Sizes: **S** = up to a day, **M** = 2–4 days, **L** = a week or more, for one 
 | SCRUM-28 | NOT STARTED | DONE | `60e28f7`, fixed in SCRUM-51 part A |
 | SCRUM-29 | NOT STARTED | DONE | `d4901ee` |
 | SCRUM-31 | PARTIAL | DONE | `f540e6f` [`eca7feb`] |
+| SCRUM-33 | NOT STARTED | DONE | `feature/SCRUM-33-exam-countdown` (2026-12-23) |
 | SCRUM-34 | NOT STARTED | DONE | `c69e3f8` [`4a50276`] |
 | SCRUM-35 | NOT STARTED | DONE | `750b2e2` [`508cff2`] |
 | SCRUM-36 | NOT STARTED | DONE | `caae73e` [`a3da031`] |
@@ -67,7 +68,7 @@ SCRUM-13 and SCRUM-40 stay PARTIAL. All other tickets keep their status.
 | SCRUM-12 Admin manage courses/users, approve teachers/admins | `d8bf3d1`, `c1759c8` [`eca7feb`]. `Controller/AdminUserController.java`, `Controller/AdminCourseController.java`; deletes go through `Service/ContentCleanupServiceImpl.java`; `UserServiceImpl.countByRole` now queries the repository. | — |
 | SCRUM-15 Deletion policy | `d8bf3d1`, `e695d8b` [`eca7feb`]. `Service/ContentCleanupServiceImpl.java` (`deleteLectureContent`, `deleteCourseContent`, `deleteUserContent`); `EntityInUseException` when a user still teaches courses. | — |
 | SCRUM-16 Entrance exam with minimum grade | `fa98816`. `Service/ExamServiceImpl.java`, `Service/ChoiceGrader.java` (was `MultipleChoiceGrader`), `Controller/ExamMvcController.java`, `Model/Exam*.java`, `templates/exam.html`, `templates/exam-manage.html`, `db/migration/V14__entrance_exams.sql`; `ExamServiceImplTest`, `ExamFlowIntegrationTest`, `ExamMvcTest`. | Start and end times: SCRUM-17. |
-| SCRUM-17 Exam start/end times | `feature/SCRUM-17-exam-window`. `Model/Exam.getWindow`, `Model/ExamWindow.java`, checks in `ExamServiceImpl.canTakeExam` / `submit`, `templates/exam-manage.html`, `db/migration/V16__exam_window.sql`; tests in `ExamServiceImplTest`, `ExamFlowIntegrationTest`, `ExamMvcTest`. | A student still answering at the end is SCRUM-33. |
+| SCRUM-17 Exam start/end times | `476ae29`. `Model/Exam.getWindow`, `Model/ExamWindow.java`, checks in `ExamServiceImpl.canTakeExam` / `submit`, `templates/exam-manage.html`, `db/migration/V16__exam_window.sql`; tests in `ExamServiceImplTest`, `ExamFlowIntegrationTest`, `ExamMvcTest`. | A student still answering at the end: SCRUM-33. |
 | SCRUM-18 MCQ, MSQ, teacher-graded OEQ | `56a329a`. `Model/MultipleSelectQuestion.java`, `Model/OpenQuestion.java`, `Service/ChoiceGrader.java`, `Service/OpenQuestionGrader.java`, `ExamServiceImpl.gradeAttempt`, `templates/exam-grading.html`, `db/migration/V15__exam_question_types.sql`; tests in `ExamServiceImplTest`, `ExamFlowIntegrationTest`, `ExamMvcTest`. | No email when an attempt is graded; the student sees it on the exam page. |
 | SCRUM-19 User search | `cfe08f6` [`eca7feb`]. `UserServiceImpl.getAllUsers(firstName, lastName, email)` builds a `UserSpecification`; search on `templates/admin/users.html` and `GET /api/users`. | — |
 | SCRUM-20 Lecture notes | `a0d77bc` [`1490a55`]. `Model/LectureNote.java` (max 5000), `Service/LectureNoteServiceImpl.java`, notes panel in `templates/lecture-detail.html`. | — |
@@ -79,6 +80,7 @@ SCRUM-13 and SCRUM-40 stay PARTIAL. All other tickets keep their status.
 | SCRUM-28 Attendance tracker | `60e28f7`, changed by SCRUM-51 part A. `Model/LectureAttendance.java` (`lecture_attendance`: lecture, student, `AttendanceStatus` PRESENT/ABSENT, `recorded_at`; unique per lecture and student), `db/migration/V6__lecture_attendance.sql`, `Repositories/LectureAttendanceRepository.java`, `Service/AttendanceServiceImpl.java`, `Controller/AttendanceMvcController.java` (GET/POST `/courses/{courseId}/lectures/{lectureId}/attendance`), `templates/lecture-attendance.html`, Attendance button in `templates/lecture-detail.html` for live lectures of courses with `attendanceRequired`. Since SCRUM-51 `AttendanceService.attendanceClosedReason` opens the roll call only when the course requires attendance, the lecture is live and its session has started; otherwise the page is read-only and says why. The roll call of a live lecture lists the students enrolled at its start (`EnrollmentRepository.findStudentsByCourseIdEnrolledBy`). The teacher ticks the absent students; every other student on the roll call is stored as present, and saving again overwrites. Guarded by the `SecurityConfig` matcher (above the public `GET /courses/**` rule), `@PreAuthorize` and `ensureApprovedTeacher`. Recording is refused when attendance is closed or an absent id is not on the roll call; a lecture from another course answers 404; two simultaneous saves give a flash error instead of a 500. `ContentCleanupServiceImpl` removes records with their lecture, course or student. Tests: `AttendanceServiceImplTest` (22), `AttendanceMvcControllerTest` (13), `LectureMvcControllerTest`, `SecurityRulesTest` (+2), `ContentCleanupServiceImplTest`, `DeletionPolicyIntegrationTest`, V6 in `FlywayMigrationTest` and `PostgresMigrationTest`. | Students see their own records since SCRUM-29. Only the course's own teacher or an admin takes attendance since SCRUM-52 (issue 3). Students who unenrol keep their old records but leave the roll call. No per-course attendance summary. Records taken before SCRUM-51 on non-live lectures stay readable but can no longer be changed. |
 | SCRUM-29 Students see own attendance | `d4901ee`. `Model/StudentAttendanceEntry` (lecture, status or null, upcoming), `AttendanceService.getOwnAttendance(Enrollment)` in `Service/AttendanceServiceImpl.java`, reading only the enrolled student's records through `LectureAttendanceRepository.findByStudent_UserIdAndLecture_Course_CourseId`. `EnrollmentMvcController.courseDetail` passes the viewer's own enrolment, so nobody can ask for another student's records; `templates/course-detail.html` shows a "Your attendance" card (`#own-attendance`) with Present / Absent / Upcoming / Not recorded yet per lecture, in lecture order, and present/absent counts. Rows: every lecture with a record; when the course requires attendance, also live lectures still to come and those held since the student enrolled without a record. Sessions held before enrolment are left out. No migration, no new route. Tests: `AttendanceServiceImplTest` (+4), `CourseDetailPageTest` (+2). | No separate page or REST endpoint. Teachers see attendance per lecture only (no per-course summary). |
 | SCRUM-31 Rating with 75-character review | `f540e6f` [`eca7feb`]. `Controller/CourseRatingMvcController.java`; reviews and average on `templates/course-detail.html`. | — |
+| SCRUM-33 Exam closes when time expires | `feature/SCRUM-33-exam-countdown`. Countdown and automatic submission in `templates/exam.html`, `ExamMvcController.timeLeft`, `Model/Exam.getSecondsLeft`, 30 seconds of grace in `ExamServiceImpl.submit`; tests in `ExamServiceImplTest`, `ExamMvcTest`, `SecurityRulesTest`. The script was checked in a headless Firefox on 2026-12-23; no automated browser test is in the repository. | Needs JavaScript; a computer that sleeps past the end submits nothing. |
 | SCRUM-34 Resources after enrolment | `c69e3f8` [`4a50276`]. `Model/CourseResource.java`, `Service/CourseResourceServiceImpl.java`, `Controller/CourseResourceMvcController.java`, `db/migration/V2__course_resources.sql`. | Links only; no file upload. |
 | SCRUM-35 Students request resources (≥ 100 characters) | `750b2e2` [`508cff2`]. `Model/ResourceRequest.java` (`MIN_MESSAGE_LENGTH = 100`), `Controller/ResourceRequestMvcController.java`, `db/migration/V3__resource_requests.sql`. | — |
 | SCRUM-36 Teachers manage resource requests | `caae73e` [`a3da031`]. `ResourceRequestMvcController` `/status`, `/assign`, `/response`; `Service/ResourceRequestServiceImpl.java`; `db/migration/V4__resource_request_assignment.sql`. | — |
@@ -114,7 +116,6 @@ None of these have a commit, entity, repository, migration or dependency on `mai
 | SCRUM-26 Database relationship diagrams | No diagram in `README.md` or `docs/`. `db/migration/V1`–`V6` are now the accurate schema source (`db/database.sql` is stale). | S | None |
 | SCRUM-30 Groups of enrolled students | No group entity. | M | None |
 | SCRUM-32 Tutoring availability on teacher profile | `Controller/ProfileMvcController.java` edits only names, picture and status; no public teacher profile. | M | None |
-| SCRUM-33 Exam closes when time expires | The server refuses attempts after the end (SCRUM-17). Missing: submitting an open exam page when the time ends. | S | None |
 | SCRUM-37 Student as assistant teacher | Single role per user (`Model/UserRole.java`), no per-course permission. Ownership exists since SCRUM-52; an assistant would be a per-course permission checked in `CourseAccessService.canManageCourse`. | M | None |
 | SCRUM-38 Course Lessons Availability | Requirements unavailable. | Unknown | Requirements first |
 | SCRUM-39 Easter eggs | Only the themed 404 page (`templates/errors/404.html`). | S | None |
@@ -122,7 +123,7 @@ None of these have a commit, entity, repository, migration or dependency on `mai
 ## Groupings
 
 - **SCRUM-28 / 29 / 45 / 51 (attendance and progression).** 45 is the flag, 28 the roll call, 51 live lectures plus self-paced completion and in-order unlocking (all done); 29 is the student view of their own attendance. The group is finished. Attendance exists only for live lectures; self-paced courses use completion instead.
-- **SCRUM-16 / 17 / 18 / 33 (entrance exams).** One epic; 16, 18 and 17 are done; 33 is a small rule on top of 17.
+- **SCRUM-16 / 17 / 18 / 33 (entrance exams).** One epic; The group is finished (2026-12-23).
 - **SCRUM-16 / 48 (enrolment preconditions).** 48 is done and built the hook: `EnrollmentServiceImpl.enroll` calls `CoursePrerequisiteService.ensurePrerequisitesMet`; SCRUM-16 (done) added `ExamService.ensureExamPassed` next to it.
 - **SCRUM-43 / 44 / 46, plus the emailed half of 47 (email).** Same mail configuration; 43 built `MailService` and the `user_tokens` table, 46 the after-commit async mail pattern that 44 and 47 reuse. The group is finished.
 - **SCRUM-13 / 14 / 37 / 52 (who may edit a course).** 52 enforces ownership through `CourseAccessService.canManageCourse` (done); 37 builds on it and 14 probably asks for it.
@@ -175,8 +176,8 @@ None of these have a commit, entity, repository, migration or dependency on `mai
 | ~~4~~ | ~~SCRUM-47~~ | done | Done on `f912e0d` (2026-12-13). |
 | ~~5a~~ | ~~SCRUM-16~~ | done | Done on `fa98816` (2026-12-23): question hierarchy, pluggable graders, enrolment check. |
 | ~~5b~~ | ~~SCRUM-18~~ | done | Done on `56a329a` (2026-12-23). |
-| ~~5c~~ | ~~SCRUM-17~~ | done | Done on `feature/SCRUM-17-exam-window` (2026-12-23). |
-| 5d | SCRUM-33 | S | Builds on SCRUM-17; rules decided 2026-12-23, see docs/backlog.md, section 7. |
+| ~~5c~~ | ~~SCRUM-17~~ | done | Done on `476ae29` (2026-12-23). |
+| ~~5d~~ | ~~SCRUM-33~~ | done | Done on `feature/SCRUM-33-exam-countdown` (2026-12-23). Step 5, the exam epic, is finished. |
 | 6 | SCRUM-30, SCRUM-32 | M + M | Independent; lower priority. |
 | 7 | SCRUM-37 | M | Builds on SCRUM-52 (done). |
 | Any time | SCRUM-26, SCRUM-39 | S + S | No dependencies; the schema is stable after SCRUM-50. |
@@ -187,4 +188,4 @@ None of these have a commit, entity, repository, migration or dependency on `mai
 
 Also worth doing: reword SCRUM-13 (URL vs upload). Before the exam epic (agreed 2026-12-18), one branch each: issue 8 (done), issue 7 (done), issue 9 (done), issue 6 (done), issue 20 (debug `System.out.println` cleanup, done), issue 21 (Dependabot alerts, added 2026-12-22, done), then issue 5 (CSRF, web forms only, done). Issue 13 was fixed by SCRUM-53 (step 2c), issue 14 by `ace6612`, issue 15 by SCRUM-54, issue 16 by `46abacf`, issue 17 by `c69e4a4`, issue 18 by `b19b612`, issue 19 by `ad9df2a`, issue 8 by `d2f58c3`, issue 7 by `b6f1107`, issue 9 by `4f9aef7`, issue 6 by `f2d379b`, issue 20 by `0c961aa`, issue 21 by `b3d1552`, issue 5 by `6c17761`.
 
-**Where things stand (2026-12-23).** SCRUM-16 (`fa98816`) and SCRUM-18 (`56a329a`) are merged. SCRUM-17 is finished on `feature/SCRUM-17-exam-window`, waiting to be merged into `main`; full suite: 901 tests, 0 failures, `Service` coverage 98.5% instruction / 94.4% branch. Latest migration: `V16__exam_window.sql`. The local H2 database was checked on 2026-12-23, before V14 and later: every table still had the same rows as the backup from before the H2 upgrade (issue 21). Next: SCRUM-33 (closing an exam page when the time ends), the last ticket of the exam epic; then step 6. Open issues: 10 and 12 (by design); CSRF for `/api/**` is conditional (issue 5, see its row for when to revisit). Blocked on requirements: SCRUM-14, SCRUM-38.
+**Where things stand (2026-12-23).** SCRUM-16 (`fa98816`), SCRUM-18 (`56a329a`) and SCRUM-17 (`476ae29`) are merged. SCRUM-33 is finished on `feature/SCRUM-33-exam-countdown`, waiting to be merged into `main`; with it the entrance exam epic (step 5) is complete. Full suite: 909 tests, 0 failures, `Service` coverage 98.5% instruction / 94.4% branch. Latest migration: `V16__exam_window.sql`. The local H2 database was checked on 2026-12-23, before V14 and later: every table still had the same rows as the backup from before the H2 upgrade (issue 21). Next: step 6 (SCRUM-30 student groups, SCRUM-32 tutoring availability; independent of each other), then SCRUM-37; SCRUM-26 and SCRUM-39 are small and can be done any time. Open issues: 10 and 12 (by design); CSRF for `/api/**` is conditional (issue 5, see its row for when to revisit). Blocked on requirements: SCRUM-14, SCRUM-38.

@@ -5,6 +5,7 @@ import com.MarianFinweFeanor.Virtual_Teacher.Model.Exam;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.ExamAnswer;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.ExamAttempt;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.ExamQuestion;
+import com.MarianFinweFeanor.Virtual_Teacher.Model.ExamWindow;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.QuestionType;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CourseAccessService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.ExamService;
@@ -61,6 +62,21 @@ public class ExamMvcController {
         return "exam";
     }
 
+    /** SCRUM-33: null when the exam has no end. */
+    record TimeLeft(Long secondsLeft) {
+    }
+
+    /**
+     * GET /courses/{courseId}/exam/time-left — asked regularly by an open exam page. It
+     * notices a changed end time and keeps the login alive during a long exam.
+     */
+    @GetMapping("/time-left")
+    @PreAuthorize("isAuthenticated()")
+    @ResponseBody
+    public TimeLeft timeLeft(@PathVariable Long courseId) {
+        return new TimeLeft(examService.getActiveExam(courseId).getSecondsLeft());
+    }
+
     /** POST /courses/{courseId}/exam — parameters question_{questionId}={optionId or text} */
     @PostMapping
     @PreAuthorize("isAuthenticated()")
@@ -78,7 +94,9 @@ public class ExamMvcController {
                 ra.addFlashAttribute("msg", "You passed with " + attempt.getScore() + "%. You can enroll now.");
                 return "redirect:/courses/" + courseId;
             }
-            ra.addFlashAttribute("error", "You scored " + attempt.getScore() + "%. You can try again.");
+            ra.addFlashAttribute("error", "You scored " + attempt.getScore() + "%. "
+                    + (attempt.getExam().getWindow() == ExamWindow.CLOSED
+                            ? "The exam is closed now." : "You can try again."));
         } catch (NumberFormatException ex) {
             ra.addFlashAttribute("error", "The answers could not be read. Please try again.");
         } catch (IllegalArgumentException | IllegalStateException ex) {

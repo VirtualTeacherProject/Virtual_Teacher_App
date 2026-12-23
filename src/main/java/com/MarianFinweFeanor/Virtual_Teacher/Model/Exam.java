@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -55,6 +56,18 @@ public class Exam {
             return ExamWindow.UPCOMING;
         }
         return closesAt != null && !now.isBefore(closesAt) ? ExamWindow.CLOSED : ExamWindow.OPEN;
+    }
+
+    /**
+     * SCRUM-33: seconds until the end, 0 after it and null without an end. Rounded up,
+     * so a page that waits this long never finds the exam still open.
+     */
+    public Long getSecondsLeft() {
+        if (closesAt == null) {
+            return null;
+        }
+        long millis = Duration.between(LocalDateTime.now(), closesAt).toMillis();
+        return Math.max(0, (millis + 999) / 1000);
     }
 
     public int getTotalPoints() {

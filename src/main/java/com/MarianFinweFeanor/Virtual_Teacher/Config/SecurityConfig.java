@@ -116,7 +116,7 @@ public class SecurityConfig {
                                 new AntPathRequestMatcher("/courses/*/exam/manage"),
                                 new AntPathRequestMatcher("/courses/*/exam/manage/**")
                         ).hasAnyRole("TEACHER", "ADMIN")
-                        .requestMatchers(new AntPathRequestMatcher("/courses/*/exam"))
+                        .requestMatchers(new AntPathRequestMatcher("/courses/*/exam/**"))
                         .authenticated()
 
                         // 2) Public: browse courses & lectures (GET only)
