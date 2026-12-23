@@ -20,7 +20,7 @@ SCRUM-22	Courses can be drafts or published; students cannot see drafts	DONE	ff6
 SCRUM-23	Students can comment on lectures and ask questions	DONE	10e2b28 [PR #10 76dfd04]	Same implementation as SCRUM-42.
 SCRUM-24	Add/edit a user’s lecture notes	DONE	a0d77bc [merge 1490a55]	Covered by SCRUM-20: saving again overwrites the note, saving an empty box deletes it.
 SCRUM-25	Link to Swagger documentation	DONE	4ce7935 [PR #8 eaa762f]	Link is in README only.
-SCRUM-26	Add images/diagrams of database relationships	DONE	feature/SCRUM-26-database-diagrams (2026-12-23)	docs/database.md, linked from README.md: an overview and five detailed Mermaid diagrams of all 20 tables and 32 foreign keys, shown as pictures by GitHub. DatabaseDiagramTest compares them with the migrated schema, so a migration that changes tables or foreign keys must also change the page.
+SCRUM-26	Add images/diagrams of database relationships	DONE	a49a795 (2026-12-23)	docs/database.md, linked from README.md: an overview and five detailed Mermaid diagrams of all 20 tables and 32 foreign keys, shown as pictures by GitHub. DatabaseDiagramTest compares them with the migrated schema, so a migration that changes tables or foreign keys must also change the page.
 SCRUM-27	Course completion/rating eligibility based on final grade, average and course passing grade	DONE	d99c93e, 14b382e [PR #9 aa93b41]	Git history files it under SCRUM-21.
 SCRUM-28	Required attendance with a tracker for each lecture; teachers mark absent students	DONE	60e28f7, fixed in SCRUM-51 part A	Approved teachers and admins open /courses/{id}/lectures/{id}/attendance (Attendance button on the lecture page). Since SCRUM-51 the roll call is open only for live lectures of courses with attendanceRequired, once the session has started, and lists the students enrolled at the start time; the teacher ticks the absent ones, the rest are recorded present, saving again overwrites. Self-paced lectures have no attendance. Model/LectureAttendance (one row per lecture and student, PRESENT/ABSENT), AttendanceServiceImpl, AttendanceMvcController. Removed with its lecture, course or student (SCRUM-15). Migration V6. Student view is SCRUM-29.
 SCRUM-29	Students can see only their own attendance records	DONE	d4901ee	An enrolled user sees a "Your attendance" card on the course page with only their own records: present/absent per lecture, live sessions still to come (Upcoming) and sessions held since they enrolled with no record yet (Not recorded yet), plus present/absent counts. Tested by hand on 2026-11-24 with two students: each sees only their own status, and a student who enrolled after a session started does not see it. Shown when the course requires attendance, or when the user has records from earlier. Sessions held before the user enrolled are left out. AttendanceService.getOwnAttendance(enrollment) reads only that student's records (LectureAttendanceRepository.findByStudent_UserIdAndLecture_Course_CourseId); no migration. Also fixed audit issue 11 (see SCRUM-52).
@@ -158,8 +158,12 @@ SCRUM-14	Teacher access should be limited to the administrative part of sessions
 SCRUM-37	A student can become an assistant teacher and edit a teacher’s course content	NOT STARTED	Single role per user (Model/UserRole), no per-course permission. Course ownership exists since SCRUM-52: an assistant would be an extra per-course permission checked in CourseAccessService.canManageCourse.
 
 ### 10. Teacher and course tools (independent)
+Open bug: a student can be enrolled twice in the same course by two simultaneous requests; see docs/backlog-audit.md, issue 22.
 # Ticket	Description	Status	Evidence / notes
-SCRUM-30	Courses can contain groups of enrolled students	NOT STARTED	No group entity.
+SCRUM-30	Courses can contain groups of enrolled students	NOT STARTED	Next. No group entity. Not decided yet, ask the user before starting:
+  1. Who creates groups and assigns students? Suggested: the course's own teacher or an admin.
+  2. Can a student be in more than one group per course? Suggested: only one.
+  3. What are groups for? Suggested first version: the teacher manages them, students see their own group and its members.
 SCRUM-32	Teachers show tutoring availability and available times on their profiles	NOT STARTED	No public teacher profile; ProfileMvcController edits only names, picture and status.
 
 ### 11. Technical debt — done (SCRUM-50)
