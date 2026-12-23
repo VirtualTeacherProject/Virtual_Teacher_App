@@ -186,6 +186,32 @@ class SecurityRulesTest {
                 .andExpect(redirectedUrlPattern("**/login"));
     }
 
+    // --- SCRUM-16: entrance exam ------------------------------------------------
+
+    @Test
+    void entranceExam_shouldRedirectAnonymousVisitorToLogin() throws Exception {
+        // GET too: the exam must not fall under the public GET /courses/** rule
+        for (String url : new String[]{"/courses/1/exam", "/courses/1/exam/manage"}) {
+            mockMvc.perform(get(url))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrlPattern("**/login"));
+            mockMvc.perform(post(url).with(csrf()))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrlPattern("**/login"));
+        }
+    }
+
+    @Test
+    @WithMockUser(roles = "STUDENT")
+    void managingTheEntranceExam_shouldBeForbidden_forStudent() throws Exception {
+        // the page shows the correct answers
+        mockMvc.perform(get("/courses/1/exam/manage")).andExpect(status().isForbidden());
+        mockMvc.perform(post("/courses/1/exam/manage").with(csrf())).andExpect(status().isForbidden());
+        mockMvc.perform(post("/courses/1/exam/manage/questions").with(csrf())).andExpect(status().isForbidden());
+        mockMvc.perform(post("/courses/1/exam/manage/questions/1/delete").with(csrf()))
+                .andExpect(status().isForbidden());
+    }
+
     // --- SCRUM-28: attendance tracker ----------------------------------------
 
     @Test

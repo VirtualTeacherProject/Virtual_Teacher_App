@@ -7,6 +7,7 @@ import com.MarianFinweFeanor.Virtual_Teacher.Repositories.*;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CertificateService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CoursePrerequisiteService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.EnrollmentService;
+import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.ExamService;
 import com.MarianFinweFeanor.Virtual_Teacher.exceptions.EntityNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
@@ -31,6 +32,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     private final CoursePrerequisiteService prerequisiteService;  // SCRUM-48
     private final ApplicationEventPublisher eventPublisher;       // SCRUM-46
     private final CertificateService certificateService;          // SCRUM-47
+    private final ExamService examService;                        // SCRUM-16
 
     @Autowired
     public EnrollmentServiceImpl(EnrollmentRepository enrollmentRepo,
@@ -41,7 +43,8 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                                  LectureProgressRepository progressRepository,
                                  CoursePrerequisiteService prerequisiteService,
                                  ApplicationEventPublisher eventPublisher,
-                                 CertificateService certificateService) {
+                                 CertificateService certificateService,
+                                 ExamService examService) {
         this.enrollmentRepo = enrollmentRepo;
         this.userRepo       = userRepo;
         this.courseRepo     = courseRepo;
@@ -51,6 +54,7 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         this.prerequisiteService = prerequisiteService;
         this.eventPublisher = eventPublisher;
         this.certificateService = certificateService;
+        this.examService = examService;
     }
 
     @Override
@@ -244,6 +248,8 @@ public class EnrollmentServiceImpl implements EnrollmentService {
 
         // SCRUM-48: required prerequisite courses must be completed first
         prerequisiteService.ensurePrerequisitesMet(userEmail, courseId);
+        // SCRUM-16: and the entrance exam passed, if the course requires one
+        examService.ensureExamPassed(userEmail, courseId);
 
         Enrollment e = new Enrollment();
         e.setStudent(user);

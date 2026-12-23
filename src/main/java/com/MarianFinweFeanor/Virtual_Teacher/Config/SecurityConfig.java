@@ -110,6 +110,15 @@ public class SecurityConfig {
                         .requestMatchers(new AntPathRequestMatcher("/courses/*/certificate", "GET"))
                         .authenticated()
 
+                        // 1f) Entrance exam (SCRUM-16): teachers/admins write it, logged-in users take it.
+                        //     Must stay above the public GET /courses/** rule below.
+                        .requestMatchers(
+                                new AntPathRequestMatcher("/courses/*/exam/manage"),
+                                new AntPathRequestMatcher("/courses/*/exam/manage/**")
+                        ).hasAnyRole("TEACHER", "ADMIN")
+                        .requestMatchers(new AntPathRequestMatcher("/courses/*/exam"))
+                        .authenticated()
+
                         // 2) Public: browse courses & lectures (GET only)
                         .requestMatchers(
                                 new AntPathRequestMatcher("/courses", "GET"),

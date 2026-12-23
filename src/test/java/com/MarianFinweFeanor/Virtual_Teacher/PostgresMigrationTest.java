@@ -197,6 +197,26 @@ class PostgresMigrationTest {
         teacher.setEmailVerified(true);
         em.merge(teacher);
 
+        // SCRUM-16 (V14)
+        com.MarianFinweFeanor.Virtual_Teacher.Model.Exam exam = new com.MarianFinweFeanor.Virtual_Teacher.Model.Exam();
+        exam.setCourse(course);
+        com.MarianFinweFeanor.Virtual_Teacher.Model.MultipleChoiceQuestion question = new com.MarianFinweFeanor.Virtual_Teacher.Model.MultipleChoiceQuestion();
+        question.setExam(exam);
+        question.setText("1 + 1?");
+        question.addOption("2", true);
+        exam.getQuestions().add(question);
+        em.persist(exam);
+        com.MarianFinweFeanor.Virtual_Teacher.Model.ExamAttempt attempt = new com.MarianFinweFeanor.Virtual_Teacher.Model.ExamAttempt();
+        attempt.setExam(exam);
+        attempt.setStudent(teacher);
+        attempt.setSubmittedAt(LocalDateTime.now());
+        com.MarianFinweFeanor.Virtual_Teacher.Model.ExamAnswer answer = new com.MarianFinweFeanor.Virtual_Teacher.Model.ExamAnswer();
+        answer.setAttempt(attempt);
+        answer.setQuestion(question);
+        answer.getSelectedOptions().add(question.getOptions().get(0));
+        attempt.getAnswers().add(answer);
+        em.persist(attempt);
+
         com.MarianFinweFeanor.Virtual_Teacher.Model.Referral referral =
                 new com.MarianFinweFeanor.Virtual_Teacher.Model.Referral();   // SCRUM-44 (V13)
         referral.setInviter(teacher);

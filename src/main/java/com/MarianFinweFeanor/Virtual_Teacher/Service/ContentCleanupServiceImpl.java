@@ -8,6 +8,8 @@ import com.MarianFinweFeanor.Virtual_Teacher.Repositories.UserTokenRepository;
 import com.MarianFinweFeanor.Virtual_Teacher.Repositories.ReferralRepository;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.Referral;
 import com.MarianFinweFeanor.Virtual_Teacher.Repositories.CourseResourceRepository;
+import com.MarianFinweFeanor.Virtual_Teacher.Repositories.ExamAttemptRepository;
+import com.MarianFinweFeanor.Virtual_Teacher.Repositories.ExamRepository;
 import com.MarianFinweFeanor.Virtual_Teacher.Repositories.LectureAttendanceRepository;
 import com.MarianFinweFeanor.Virtual_Teacher.Repositories.LectureCommentRepository;
 import com.MarianFinweFeanor.Virtual_Teacher.Repositories.LectureNoteRepository;
@@ -46,6 +48,8 @@ public class ContentCleanupServiceImpl implements ContentCleanupService {
     private final CoursePrerequisiteRepository coursePrerequisiteRepository;   // SCRUM-48
     private final UserTokenRepository userTokenRepository;                  // SCRUM-43
     private final ReferralRepository referralRepository;                    // SCRUM-44
+    private final ExamRepository examRepository;                            // SCRUM-16
+    private final ExamAttemptRepository examAttemptRepository;              // SCRUM-16
     private final Path uploadDir;
 
     @Autowired
@@ -59,6 +63,8 @@ public class ContentCleanupServiceImpl implements ContentCleanupService {
                                      CoursePrerequisiteRepository coursePrerequisiteRepository,
                                      UserTokenRepository userTokenRepository,
                                      ReferralRepository referralRepository,
+                                     ExamRepository examRepository,
+                                     ExamAttemptRepository examAttemptRepository,
                                      @Value("${app.upload.dir}") String uploadDir) {
         this.assignmentRepository = assignmentRepository;
         this.lectureCommentRepository = lectureCommentRepository;
@@ -70,6 +76,8 @@ public class ContentCleanupServiceImpl implements ContentCleanupService {
         this.coursePrerequisiteRepository = coursePrerequisiteRepository;
         this.userTokenRepository = userTokenRepository;
         this.referralRepository = referralRepository;
+        this.examRepository = examRepository;
+        this.examAttemptRepository = examAttemptRepository;
         this.uploadDir = Paths.get(uploadDir).toAbsolutePath().normalize();
     }
 
@@ -106,6 +114,9 @@ public class ContentCleanupServiceImpl implements ContentCleanupService {
                 coursePrerequisiteRepository.findByCourse_CourseId(courseId));
         coursePrerequisiteRepository.deleteAll(
                 coursePrerequisiteRepository.findByPrerequisiteCourse_CourseId(courseId));
+        // SCRUM-16: attempts first, they refer to the exam and its questions
+        examAttemptRepository.deleteAll(examAttemptRepository.findByExam_Course_CourseId(courseId));
+        examRepository.findByCourse_CourseId(courseId).ifPresent(examRepository::delete);
     }
 
     @Override
@@ -121,6 +132,8 @@ public class ContentCleanupServiceImpl implements ContentCleanupService {
                 lectureProgressRepository.findByStudent_UserId(userId));
         resourceRequestRepository.deleteAll(
                 resourceRequestRepository.findByStudent_UserId(userId));
+        // SCRUM-16: the user's entrance exam attempts
+        examAttemptRepository.deleteAll(examAttemptRepository.findByStudent_UserId(userId));
         // SCRUM-43: the user's email tokens
         userTokenRepository.deleteAll(userTokenRepository.findByUser_UserId(userId));
         // SCRUM-44: the invitations the user sent go; an invitation the user joined

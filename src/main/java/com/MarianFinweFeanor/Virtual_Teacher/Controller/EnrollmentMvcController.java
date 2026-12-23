@@ -16,6 +16,7 @@ import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CourseService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.ResourceRequestService;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.ResourceRequest;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.EnrollmentService;
+import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.ExamService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.UserService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.UserServiceImpl;
 import com.MarianFinweFeanor.Virtual_Teacher.exceptions.EntityNotFoundException;
@@ -55,6 +56,7 @@ public class EnrollmentMvcController {
     private final AttendanceService attendanceService;           // SCRUM-29
     private final CoursePrerequisiteService prerequisiteService; // SCRUM-48
     private final CertificateService certificateService;         // SCRUM-47
+    private final ExamService examService;                       // SCRUM-16
 
     public EnrollmentMvcController(UserService userService,
                                    CourseService courseService,
@@ -65,7 +67,8 @@ public class EnrollmentMvcController {
                                    ResourceRequestService resourceRequestService,
                                    AttendanceService attendanceService,
                                    CoursePrerequisiteService prerequisiteService,
-                                   CertificateService certificateService) {
+                                   CertificateService certificateService,
+                                   ExamService examService) {
         this.userService = userService;
         this.courseService = courseService;
         this.enrollmentService = enrollmentService;
@@ -76,6 +79,7 @@ public class EnrollmentMvcController {
         this.attendanceService = attendanceService;
         this.prerequisiteService = prerequisiteService;
         this.certificateService = certificateService;
+        this.examService = examService;
     }
 
     // --- List Courses (public) ----------------------------------------------
@@ -338,6 +342,10 @@ public class EnrollmentMvcController {
         model.addAttribute("prerequisiteCandidates",
                 canManage ? prerequisiteService.getCandidates(id) : List.of());
 
+        // SCRUM-16: an active entrance exam must be passed before enrolling
+        model.addAttribute("entranceExam", examService.getExam(id).orElse(null));
+        model.addAttribute("blockedByExam", examService.isBlockedByExam(id, email));
+
         model.addAttribute("course", course);
         model.addAttribute("enrolled", enrolled);
         return "course-detail";
@@ -386,7 +394,7 @@ public class EnrollmentMvcController {
             try {
                 enrollmentService.enroll(email, id);
                 ra.addFlashAttribute("msg", "Enrolled successfully!");
-            } catch (IllegalStateException ex) {   // SCRUM-48: required courses not completed
+            } catch (IllegalStateException ex) {   // SCRUM-48, SCRUM-16: prerequisites or exam missing
                 ra.addFlashAttribute("error", ex.getMessage());
             }
         }

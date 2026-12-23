@@ -63,6 +63,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @Import({CourseServiceImpl.class, LectureServiceImpl.class, UserServiceImpl.class,
         EnrollmentServiceImpl.class, com.MarianFinweFeanor.Virtual_Teacher.Service.CertificateServiceImpl.class, ContentCleanupServiceImpl.class,
         com.MarianFinweFeanor.Virtual_Teacher.Service.CoursePrerequisiteServiceImpl.class,   // SCRUM-48
+        com.MarianFinweFeanor.Virtual_Teacher.Service.ExamServiceImpl.class, com.MarianFinweFeanor.Virtual_Teacher.Service.MultipleChoiceGrader.class,   // SCRUM-16
         com.MarianFinweFeanor.Virtual_Teacher.Service.CourseAccessServiceImpl.class,
         com.MarianFinweFeanor.Virtual_Teacher.Service.EmailVerificationServiceImpl.class,   // SCRUM-43
         com.MarianFinweFeanor.Virtual_Teacher.Service.ReferralServiceImpl.class,            // SCRUM-44
@@ -202,6 +203,55 @@ class DeletionPolicyIntegrationTest {
         link.setPrerequisiteCourse(em.find(Course.class, prerequisite.getCourseId()));
         link.setRequired(required);
         em.persist(link);
+    }
+
+    // SCRUM-16: exams, questions, options and attempts have foreign keys to each other
+    @Autowired private com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.ExamService examService;
+    @Autowired private com.MarianFinweFeanor.Virtual_Teacher.Repositories.ExamRepository examRepository;
+    @Autowired private com.MarianFinweFeanor.Virtual_Teacher.Repositories.ExamAttemptRepository examAttemptRepository;
+
+    private void takenExam(Course of, User... students) {
+        em.getEntityManager().createQuery("update Course c set c.status = 'PUBLISHED'").executeUpdate();
+        em.clear();
+        String manager = teacher.getEmail();
+        em.getEntityManager().createQuery("update User u set u.teacherApproved = true").executeUpdate();
+        examService.addMultipleChoiceQuestion(of.getCourseId(), manager, "1 + 1?", 1, java.util.List.of("2", "3"), 0);
+        examService.saveSettings(of.getCourseId(), manager, 50.0, true);
+        flushAndClear();
+        var question = (com.MarianFinweFeanor.Virtual_Teacher.Model.ChoiceQuestion)
+                examService.getActiveExam(of.getCourseId()).getQuestions().get(0);
+        for (User student : students) {
+            examService.submit(of.getCourseId(), student.getEmail(), java.util.Map.of(
+                    question.getQuestionId(), java.util.List.of(question.getOptions().get(1).getOptionId())));
+        }
+        flushAndClear();
+    }
+
+    @Test
+    void deletingACourse_shouldRemoveItsExamAndTheAttempts() {
+        User clara = user("clara@test.com", UserRole.STUDENT);
+        takenExam(course, clara);
+
+        courseService.deleteCourse(course.getCourseId());
+        flushAndClear();
+
+        assertThat(examRepository.count()).isZero();
+        assertThat(examAttemptRepository.count()).isZero();
+        assertThat(userRepository.findById(clara.getUserId())).isPresent();
+    }
+
+    @Test
+    void deletingAStudent_shouldRemoveOnlyTheirExamAttempts() {
+        User clara = user("clara@test.com", UserRole.STUDENT);
+        User dora = user("dora@test.com", UserRole.STUDENT);
+        takenExam(course, clara, dora);
+
+        userService.deleteUserById(clara.getUserId());
+        flushAndClear();
+
+        assertThat(examRepository.count()).isEqualTo(1);
+        assertThat(examAttemptRepository.findAll()).singleElement()
+                .satisfies(a -> assertThat(a.getStudent().getEmail()).isEqualTo("dora@test.com"));
     }
 
     // --- deleting a lecture --------------------------------------------------

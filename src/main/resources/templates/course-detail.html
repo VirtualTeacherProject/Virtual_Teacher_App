@@ -176,7 +176,7 @@
                 </a>
 
                 <!-- Student enroll/unenroll -->
-                <form sec:authorize="hasRole('STUDENT')" th:if="${!enrolled and #sets.isEmpty(missingRequiredIds)}"
+                <form sec:authorize="hasRole('STUDENT')" th:if="${!enrolled and #sets.isEmpty(missingRequiredIds) and !blockedByExam}"
                       th:action="@{/courses/{id}/enroll(id=${course.courseId})}" method="post">
                     <button class="btn btn-success">Enroll</button>
                 </form>
@@ -187,6 +187,19 @@
                     <button class="btn btn-success" disabled>Enroll</button>
                     <span class="text-muted small">Complete the required courses first</span>
                 </span>
+
+                <!-- SCRUM-16: entrance exam not passed yet -->
+                <a sec:authorize="hasRole('STUDENT')" id="take-exam-link" class="btn btn-success"
+                   th:if="${!enrolled and #sets.isEmpty(missingRequiredIds) and blockedByExam and course.status == 'PUBLISHED'}"
+                   th:href="@{/courses/{id}/exam(id=${course.courseId})}">
+                    Take the entrance exam
+                </a>
+
+                <!-- SCRUM-16 -->
+                <a th:if="${canManageCourse}" id="manage-exam-link" class="btn btn-outline-secondary"
+                   th:href="@{/courses/{id}/exam/manage(id=${course.courseId})}">
+                    Entrance Exam
+                </a>
 
                 <form sec:authorize="hasRole('STUDENT')" th:if="${enrolled}"
                       th:action="@{/courses/{id}/unenroll(id=${course.courseId})}" method="post">
@@ -201,6 +214,21 @@
         </div>
     </div>
 
+    <!-- SCRUM-16: the entrance exam, shown only while it is required -->
+    <div class="card shadow-sm mt-3" id="course-exam" th:if="${entranceExam != null and entranceExam.active}">
+        <div class="card-body">
+            <h2 class="h6 mb-2">Entrance exam</h2>
+            <p class="mb-0">
+                This course has an entrance exam. You need at least
+                <strong th:text="${#numbers.formatDecimal(entranceExam.minimumGrade, 1, 'NONE', 0, 'POINT') + '%'}">50%</strong>
+                to enroll.
+                <span class="badge text-bg-success" id="exam-passed" sec:authorize="hasRole('STUDENT')"
+                      th:unless="${blockedByExam}">✓ Passed</span>
+                <a th:if="${currentUserData['email'] == ''}" th:href="@{/login}">Log in to take it</a>
+            </p>
+        </div>
+    </div>
+
     <!-- SCRUM-48: prerequisite courses -->
     <div class="card shadow-sm mt-3" id="course-prerequisites"
          th:if="${!#lists.isEmpty(prerequisites) or canManageCourse}">
@@ -208,7 +236,7 @@
             <h2 class="h6 mb-2">Prerequisites</h2>
 
             <p class="text-muted mb-0" th:if="${#lists.isEmpty(prerequisites)}">
-                No prerequisites. Anyone can enroll.
+                No prerequisite courses.
             </p>
 
             <div class="border-top pt-2 mt-2 d-flex justify-content-between align-items-center gap-3"

@@ -64,6 +64,12 @@ class ContentCleanupServiceImplTest {
     @Mock
     private com.MarianFinweFeanor.Virtual_Teacher.Repositories.ReferralRepository referralRepository;   // SCRUM-44
 
+    @Mock
+    private com.MarianFinweFeanor.Virtual_Teacher.Repositories.ExamRepository examRepository;   // SCRUM-16
+
+    @Mock
+    private com.MarianFinweFeanor.Virtual_Teacher.Repositories.ExamAttemptRepository examAttemptRepository;   // SCRUM-16
+
     @TempDir
     Path uploadDir;
 
@@ -78,7 +84,7 @@ class ContentCleanupServiceImplTest {
                 assignmentRepository, lectureCommentRepository, lectureNoteRepository,
                 courseResourceRepository, resourceRequestRepository, lectureAttendanceRepository,
                 lectureProgressRepository, coursePrerequisiteRepository, userTokenRepository,
-                referralRepository, uploadDir.toString());
+                referralRepository, examRepository, examAttemptRepository, uploadDir.toString());
     }
 
     private Assignment submission(Path file) {

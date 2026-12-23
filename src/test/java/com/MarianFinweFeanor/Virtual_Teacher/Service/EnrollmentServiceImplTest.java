@@ -57,6 +57,9 @@ class EnrollmentServiceImplTest {
     @Mock
     private com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CertificateService certificateService;   // SCRUM-47
 
+    @Mock
+    private com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.ExamService examService;   // SCRUM-16
+
     @InjectMocks
     private EnrollmentServiceImpl enrollmentService;
 
@@ -993,6 +996,20 @@ class EnrollmentServiceImplTest {
         when(courseRepo.findById(10L)).thenReturn(Optional.of(course));
         doThrow(new IllegalStateException("Complete these courses before enrolling: Basics."))
                 .when(prerequisiteService).ensurePrerequisitesMet("student@test.com", 10L);
+
+        assertThrows(IllegalStateException.class, () -> enrollmentService.enroll("student@test.com", 10L));
+        verify(enrollmentRepo, never()).save(any(Enrollment.class));
+    }
+
+    // --- SCRUM-16: entrance exam --------------------------------------------------
+
+    @Test
+    void enroll_shouldNotSave_whenTheEntranceExamIsNotPassed() {
+        when(enrollmentRepo.existsByStudent_EmailAndCourse_CourseId("student@test.com", 10L)).thenReturn(false);
+        when(userRepo.findByEmail("student@test.com")).thenReturn(Optional.of(student));
+        when(courseRepo.findById(10L)).thenReturn(Optional.of(course));
+        doThrow(new IllegalStateException("Pass the entrance exam before enrolling."))
+                .when(examService).ensureExamPassed("student@test.com", 10L);
 
         assertThrows(IllegalStateException.class, () -> enrollmentService.enroll("student@test.com", 10L));
         verify(enrollmentRepo, never()).save(any(Enrollment.class));
