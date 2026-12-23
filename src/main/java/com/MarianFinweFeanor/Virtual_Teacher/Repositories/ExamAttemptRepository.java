@@ -14,6 +14,13 @@ public interface ExamAttemptRepository extends JpaRepository<ExamAttempt, Long> 
 
     boolean existsByExam_Course_CourseId(Long courseId);
 
+    // SCRUM-18: no score yet means that a teacher still has to grade it
+    boolean existsByExam_Course_CourseIdAndStudent_EmailAndScoreIsNull(Long courseId, String email);
+
+    List<ExamAttempt> findByExam_Course_CourseIdAndScoreIsNullOrderBySubmittedAtAsc(Long courseId);
+
+    long countByExam_Course_CourseIdAndScoreIsNull(Long courseId);
+
     // SCRUM-15: attempts go with a deleted course or student
     List<ExamAttempt> findByExam_Course_CourseId(Long courseId);
 

@@ -104,7 +104,7 @@ class ExamMvcTest {
     private Principal student() { return loggedIn(STUDENT, UserRole.STUDENT); }
     private Principal teacher() { return loggedIn(TEACHER, UserRole.TEACHER); }
 
-    private static ExamAttempt attempt(double score, boolean passed) {
+    private static ExamAttempt attempt(Double score, boolean passed) {
         ExamAttempt attempt = new ExamAttempt();
         attempt.setScore(score);
         attempt.setPassed(passed);
@@ -156,7 +156,7 @@ class ExamMvcTest {
     @Test
     @WithMockUser(username = STUDENT, roles = "STUDENT")
     void submit_shouldSendAPassingStudentBackToTheCourse() throws Exception {
-        given(examService.submit(10L, STUDENT, Map.of(7L, List.of(71L)))).willReturn(attempt(100.0, true));
+        given(examService.submit(10L, STUDENT, Map.of(7L, List.of("71")))).willReturn(attempt(100.0, true));
 
         mockMvc.perform(post("/courses/10/exam").principal(student()).param("question_7", "71").param("_csrf", "x"))
                 .andExpect(redirectedUrl("/courses/10"))
@@ -179,7 +179,7 @@ class ExamMvcTest {
         given(examService.submit(any(), any(), any())).willThrow(new IllegalStateException("No."));
         mockMvc.perform(post("/courses/10/exam").principal(student()))
                 .andExpect(flash().attribute("error", "No."));
-        mockMvc.perform(post("/courses/10/exam").principal(student()).param("question_7", "abc"))
+        mockMvc.perform(post("/courses/10/exam").principal(student()).param("question_x", "1"))
                 .andExpect(redirectedUrl("/courses/10/exam"))
                 .andExpect(flash().attribute("error", "The answers could not be read. Please try again."));
     }
@@ -235,10 +235,10 @@ class ExamMvcTest {
                         .param("option", "a, b", "c"))
                 .andExpect(redirectedUrl("/courses/10/exam/manage"))
                 .andExpect(flash().attribute("msg", "Question added."));
-        verify(examService).addMultipleChoiceQuestion(10L, TEACHER, "Q", 2, List.of("a, b", "c"), 1);
+        verify(examService).addQuestion(10L, TEACHER, QuestionType.MCQ, "Q", 2, List.of("a, b", "c"), List.of(1));
 
         willThrow(new IllegalArgumentException("Bad.")).given(examService)
-                .addMultipleChoiceQuestion(10L, TEACHER, null, null, List.of(), null);
+                .addQuestion(10L, TEACHER, QuestionType.MCQ, null, null, List.of(), null);
         mockMvc.perform(post("/courses/10/exam/manage/questions").principal(teacher()))
                 .andExpect(flash().attribute("error", "Bad."));
     }
@@ -287,5 +287,123 @@ class ExamMvcTest {
         given(courseAccessService.canManageCourse(any(), any())).willReturn(true);
         mockMvc.perform(get("/courses/10").principal(teacher()))
                 .andExpect(content().string(containsString("manage-exam-link")));
+    }
+
+    // --- SCRUM-18 ---------------------------------------------------------------------------
+
+    @Test
+    @WithMockUser(username = STUDENT, roles = "STUDENT")
+    void examPage_shouldUseTheRightInputForEachQuestionType() throws Exception {
+        given(examService.canTakeExam(10L, STUDENT)).willReturn(true);
+        mockMvc.perform(get("/courses/10/exam").principal(student()))
+                .andExpect(content().string(containsString("type=\"radio\"")))
+                .andExpect(content().string(not(containsString("type=\"checkbox\""))));
+
+        MultipleSelectQuestion select = new MultipleSelectQuestion();
+        select.setQuestionId(8L);
+        select.addOption("a", true);
+        select.getOptions().get(0).setOptionId(81L);
+        OpenQuestion open = new OpenQuestion();
+        open.setQuestionId(9L);
+        exam.getQuestions().clear();
+        exam.getQuestions().addAll(List.of(select, open));
+        mockMvc.perform(get("/courses/10/exam").principal(student()))
+                .andExpect(content().string(containsString("type=\"checkbox\"")))
+                .andExpect(content().string(not(containsString("type=\"radio\""))))
+                .andExpect(content().string(containsString("name=\"question_9\" maxlength=\"5000\"")));
+    }
+
+    @Test
+    @WithMockUser(username = STUDENT, roles = "STUDENT")
+    void examPage_shouldSayThatTheAttemptWaits() throws Exception {
+        given(examService.isWaitingForGrading(10L, STUDENT)).willReturn(true);
+        given(examService.getOwnAttempts(10L, STUDENT)).willReturn(List.of(attempt(null, false)));
+
+        mockMvc.perform(get("/courses/10/exam").principal(student()))
+                .andExpect(content().string(containsString("exam-waiting")))
+                .andExpect(content().string(containsString("Waiting for grading")))
+                .andExpect(content().string(not(containsString("null%"))))
+                .andExpect(content().string(not(containsString("exam-closed"))))
+                .andExpect(content().string(not(containsString("exam-form"))));
+    }
+
+    @Test
+    @WithMockUser(username = STUDENT, roles = "STUDENT")
+    void submit_shouldSayThatTheTeacherGrades() throws Exception {
+        given(examService.submit(10L, STUDENT, Map.of(9L, List.of("a, b")))).willReturn(attempt(null, false));
+        mockMvc.perform(post("/courses/10/exam").principal(student()).param("question_9", "a, b"))
+                .andExpect(redirectedUrl("/courses/10/exam"))
+                .andExpect(flash().attribute("msg", "Exam submitted. Your teacher will grade the open questions."));
+    }
+
+    @Test
+    @WithMockUser(username = TEACHER, roles = "TEACHER")
+    void gradingPage_shouldShowOnlyTheOpenAnswers_escaped() throws Exception {
+        ExamAttempt attempt = attempt(null, false);
+        attempt.setAttemptId(5L);
+        User anna = new User();
+        anna.setFirstName("Anna");
+        anna.setLastName("A");
+        attempt.setStudent(anna);
+        OpenQuestion open = new OpenQuestion();
+        open.setText("Why?");
+        open.setPoints(3);
+        ExamAnswer waiting = new ExamAnswer();
+        waiting.setAnswerId(50L);
+        waiting.setQuestion(open);
+        waiting.setText("<script>alert(1)</script>");
+        ExamAnswer done = new ExamAnswer();
+        done.setAnswerId(51L);
+        done.setQuestion(exam.getQuestions().get(0));
+        done.setPoints(1.0);
+        attempt.getAnswers().addAll(List.of(waiting, done));
+        given(examService.getAttemptsToGrade(10L, TEACHER)).willReturn(List.of(attempt));
+
+        mockMvc.perform(get("/courses/10/exam/manage/grading").principal(teacher()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("/exam/manage/grading/5")))
+                .andExpect(content().string(containsString("name=\"points_50\"")))
+                .andExpect(content().string(containsString("max=\"3\"")))
+                .andExpect(content().string(containsString("&lt;script&gt;alert(1)")))
+                .andExpect(content().string(not(containsString("points_51"))));
+        verify(userService).ensureApprovedTeacher(TEACHER);
+    }
+
+    @Test
+    @WithMockUser(username = TEACHER, roles = "TEACHER")
+    void grading_shouldSaveThePoints_orSayWhyNot() throws Exception {
+        given(examService.gradeAttempt(10L, 5L, TEACHER, Map.of(50L, 2.5))).willReturn(attempt(75.0, true));
+        String url = "/courses/10/exam/manage/grading/5";
+        mockMvc.perform(post(url).principal(teacher()).param("points_50", "2.5").param("_csrf", "x"))
+                .andExpect(redirectedUrl("/courses/10/exam/manage/grading"))
+                .andExpect(flash().attribute("msg", "Graded: 75.0%, passed."));
+
+        mockMvc.perform(post(url).principal(teacher()).param("points_50", ""))
+                .andExpect(flash().attribute("error", "Points must be numbers."));
+
+        given(examService.gradeAttempt(10L, 5L, TEACHER, Map.of())).willThrow(new IllegalArgumentException("Bad."));
+        mockMvc.perform(post(url).principal(teacher())).andExpect(flash().attribute("error", "Bad."));
+    }
+
+    @Test
+    @WithMockUser(username = TEACHER, roles = "TEACHER")
+    void teacherPages_shouldPointToAttemptsThatNeedGrading() throws Exception {
+        given(courseAccessService.canManageCourse(any(), any())).willReturn(true);
+        given(examService.countAttemptsToGrade(10L)).willReturn(2L);
+        mockMvc.perform(get("/courses/10").principal(teacher()))
+                .andExpect(content().string(containsString("2 to grade")));
+        mockMvc.perform(get("/courses/10/exam/manage").principal(teacher()))
+                .andExpect(content().string(containsString("Grade open answers (2)")));
+    }
+
+    @Test
+    @WithMockUser(username = STUDENT, roles = "STUDENT")
+    void coursePage_shouldSayThatTheExamIsBeingGraded() throws Exception {
+        exam.setActive(true);
+        given(examService.isBlockedByExam(10L, STUDENT)).willReturn(true);
+        given(examService.isWaitingForGrading(10L, STUDENT)).willReturn(true);
+        mockMvc.perform(get("/courses/10").principal(student()))
+                .andExpect(content().string(containsString("Entrance exam is being graded")))
+                .andExpect(content().string(not(containsString("/courses/10/enroll"))));
     }
 }

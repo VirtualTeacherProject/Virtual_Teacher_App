@@ -43,7 +43,7 @@ class ExamServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        service = serviceWith(List.of(new MultipleChoiceGrader()));
+        service = serviceWith(List.of(new ChoiceGrader(), new OpenQuestionGrader()));
         course = new Course();
         course.setCourseId(10L);
         course.setStatus("PUBLISHED");
@@ -75,7 +75,8 @@ class ExamServiceImplTest {
     }
 
     private void add(String text, Integer points, List<String> options, Integer correct) {
-        service.addMultipleChoiceQuestion(10L, TEACHER, text, points, options, correct);
+        service.addQuestion(10L, TEACHER, QuestionType.MCQ, text, points, options,
+                correct == null ? null : List.of(correct));
     }
 
     // --- managing ----------------------------------------------------------------
@@ -207,7 +208,7 @@ class ExamServiceImplTest {
         question(1, 2);
         question(2, 2);
 
-        ExamAttempt attempt = service.submit(10L, STUDENT, Map.of(1L, List.of(11L), 2L, List.of(22L)));
+        ExamAttempt attempt = service.submit(10L, STUDENT, Map.of(1L, List.of("11"), 2L, List.of("22")));
 
         assertThat(attempt.getScore()).isEqualTo(50.0);
         assertThat(attempt.isPassed()).isEqualTo(passed);
@@ -221,7 +222,7 @@ class ExamServiceImplTest {
         question(1, 2);
         question(2, 1);
 
-        ExamAttempt attempt = service.submit(10L, STUDENT, Map.of(1L, List.of(11L)));
+        ExamAttempt attempt = service.submit(10L, STUDENT, Map.of(1L, List.of("11")));
 
         assertThat(attempt.getScore()).isEqualTo(66.67);
         assertThat(attempt.isPassed()).isTrue();
@@ -233,7 +234,7 @@ class ExamServiceImplTest {
         exam.setActive(true);
         question(1, 1);
 
-        assertThat(service.submit(10L, STUDENT, Map.of(1L, List.of(11L, 12L))).getScore()).isZero();
+        assertThat(service.submit(10L, STUDENT, Map.of(1L, List.of("11", "12"))).getScore()).isZero();
     }
 
     @Test
@@ -242,7 +243,7 @@ class ExamServiceImplTest {
         question(1, 1);
         question(2, 1);
 
-        for (Map<Long, List<Long>> bad : List.of(Map.of(9L, List.of(11L)), Map.of(2L, List.of(11L)))) {
+        for (Map<Long, List<String>> bad : List.of(Map.of(9L, List.of("11")), Map.of(2L, List.of("11")))) {
             assertThatThrownBy(() -> service.submit(10L, STUDENT, bad)).hasMessage(ExamServiceImpl.BAD_ANSWER);
         }
         verify(attemptRepository, never()).save(any());
@@ -302,5 +303,198 @@ class ExamServiceImplTest {
 
         assertThat(service.getOwnAttempts(10L, STUDENT)).isEqualTo(attempts);
         assertThat(service.getExam(10L)).contains(exam);
+    }
+
+    // --- SCRUM-18: multiple select ---------------------------------------------------
+
+    @Test
+    void addQuestion_shouldAllowSeveralCorrectOptions_onlyForMultipleSelect() {
+        List<String> three = List.of("a", "b", "c");
+        assertThatThrownBy(() -> service.addQuestion(10L, TEACHER, QuestionType.MCQ, "Q", 1, three, List.of(0, 2)))
+                .hasMessageContaining("exactly one correct option");
+
+        service.addQuestion(10L, TEACHER, QuestionType.MSQ, "Q", 1, three, List.of(0, 2));
+
+        ChoiceQuestion added = (ChoiceQuestion) exam.getQuestions().get(0);
+        assertThat(added.getType()).isEqualTo(QuestionType.MSQ);
+        assertThat(added.getOptions()).extracting(QuestionOption::isCorrect).containsExactly(true, false, true);
+    }
+
+    @Test
+    void addQuestion_shouldRefuseABlankOptionMarkedAsCorrect() {
+        // dropping it silently would leave a question with the wrong answer
+        assertThatThrownBy(() -> service.addQuestion(10L, TEACHER, QuestionType.MSQ, "Q", 1,
+                List.of("a", "b", ""), List.of(0, 2))).hasMessageContaining("as correct");
+        assertThat(exam.getQuestions()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"31 32, 100", "31, 0", "31 33, 0", "31 32 33, 0", "'', 0"})
+    void multipleSelect_shouldBeAllOrNothing(String selected, double score) {
+        exam.setActive(true);
+        MultipleSelectQuestion question = new MultipleSelectQuestion();
+        question.setQuestionId(3L);
+        question.setPoints(4);
+        question.addOption("right", true);
+        question.addOption("right too", true);
+        question.addOption("wrong", false);
+        for (int i = 0; i < 3; i++) {
+            question.getOptions().get(i).setOptionId(31L + i);
+        }
+        exam.getQuestions().add(question);
+
+        List<String> ids = selected.isEmpty() ? List.of() : List.of(selected.split(" "));
+        assertThat(service.submit(10L, STUDENT, Map.of(3L, ids)).getScore()).isEqualTo(score);
+    }
+
+    // --- SCRUM-18: open questions ------------------------------------------------------
+
+    private void openQuestion(long id, int points) {
+        OpenQuestion question = new OpenQuestion();
+        question.setQuestionId(id);
+        question.setPoints(points);
+        exam.getQuestions().add(question);
+    }
+
+    /** An attempt with one right choice (1 of 1 point) and an open answer (id 50) worth up to 3 points. */
+    private ExamAttempt waitingAttempt() {
+        exam.setActive(true);
+        question(1, 1);
+        openQuestion(2, 3);
+        ExamAttempt attempt = service.submit(10L, STUDENT, Map.of(1L, List.of("11"), 2L, List.of("My answer")));
+        attempt.getAnswers().get(1).setAnswerId(50L);
+        lenient().when(attemptRepository.findById(5L)).thenReturn(Optional.of(attempt));
+        return attempt;
+    }
+
+    @Test
+    void addQuestion_shouldIgnoreOptions_forAnOpenQuestion() {
+        service.addQuestion(10L, TEACHER, QuestionType.OEQ, "Why?", 5, List.of("", ""), null);
+        assertThat(exam.getQuestions()).singleElement().isInstanceOf(OpenQuestion.class)
+                .satisfies(q -> assertThat(q.getType()).isEqualTo(QuestionType.OEQ));
+    }
+
+    @Test
+    void submit_shouldWaitForGrading_whenAnOpenQuestionIsAnswered() {
+        ExamAttempt attempt = waitingAttempt();
+
+        assertThat(attempt.isWaitingForGrading()).isTrue();
+        assertThat(attempt.getScore()).isNull();
+        assertThat(attempt.isPassed()).isFalse();
+        assertThat(attempt.getAnswers()).extracting(ExamAnswer::getPoints).containsExactly(1.0, null);
+        assertThat(attempt.getAnswers().get(1).getText()).isEqualTo("My answer");
+    }
+
+    @Test
+    void submit_shouldNotWait_whenTheOpenAnswerIsMissingOrBlank() {
+        exam.setActive(true);
+        question(1, 1);
+        openQuestion(2, 3);
+
+        for (Map<Long, List<String>> answers : List.of(
+                Map.of(1L, List.of("11")), Map.of(1L, List.of("11"), 2L, List.of(" \r\n ")))) {
+            ExamAttempt attempt = service.submit(10L, STUDENT, answers);
+            assertThat(attempt.getScore()).isEqualTo(25.0);
+            assertThat(attempt.getAnswers().get(1).getText()).isNull();
+        }
+    }
+
+    @Test
+    void submit_shouldLimitOpenAnswers_countingALineBreakOnce() {
+        exam.setActive(true);
+        openQuestion(2, 3);
+
+        String longest = "x".repeat(2499) + "\r\n" + "y".repeat(2500);
+        assertThat(service.submit(10L, STUDENT, Map.of(2L, List.of(longest))).getAnswers().get(0).getText()).hasSize(5000);
+        assertThatThrownBy(() -> service.submit(10L, STUDENT, Map.of(2L, List.of(longest + "z"))))
+                .hasMessageContaining("at most 5000");
+        assertThatThrownBy(() -> service.submit(10L, STUDENT, Map.of(2L, List.of("a", "b"))))
+                .hasMessage(ExamServiceImpl.BAD_ANSWER);
+    }
+
+    @Test
+    void submit_shouldBeRefused_whileAnAttemptWaitsForGrading() {
+        exam.setActive(true);
+        question(1, 1);
+        when(attemptRepository.existsByExam_Course_CourseIdAndStudent_EmailAndScoreIsNull(10L, STUDENT)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.submit(10L, STUDENT, Map.of())).hasMessage(ExamServiceImpl.CANNOT_TAKE);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"3, 100, true", "1.5, 62.5, true", "0.5, 37.5, false", "0, 25, false"})
+    void gradeAttempt_shouldSettleTheScore(double points, double score, boolean passed) {
+        ExamAttempt attempt = waitingAttempt();
+
+        service.gradeAttempt(10L, 5L, TEACHER, Map.of(50L, points));
+
+        assertThat(attempt.isWaitingForGrading()).isFalse();
+        assertThat(attempt.getScore()).isEqualTo(score);
+        assertThat(attempt.isPassed()).isEqualTo(passed);
+    }
+
+    @Test
+    void gradeAttempt_shouldUseTheMinimumGradeFromTheSubmission() {
+        ExamAttempt attempt = waitingAttempt();   // submitted at the default minimum, 50
+        exam.setMinimumGrade(90);
+
+        service.gradeAttempt(10L, 5L, TEACHER, Map.of(50L, 1.5));
+
+        assertThat(attempt.isPassed()).isTrue();
+    }
+
+    @Test
+    void gradeAttempt_shouldRefuseMissingOrImpossiblePoints_andChangeNothing() {
+        ExamAttempt attempt = waitingAttempt();
+
+        for (Map<Long, Double> bad : List.of(Map.<Long, Double>of(), Map.of(50L, -1.0), Map.of(50L, 3.1),
+                Map.of(50L, Double.NaN))) {
+            assertThatThrownBy(() -> service.gradeAttempt(10L, 5L, TEACHER, bad))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("between 0");
+        }
+        assertThat(attempt.isWaitingForGrading()).isTrue();
+        assertThat(attempt.getAnswers().get(1).getPoints()).isNull();
+    }
+
+    @Test
+    void gradeAttempt_shouldBeFinal() {
+        ExamAttempt attempt = waitingAttempt();
+        service.gradeAttempt(10L, 5L, TEACHER, Map.of(50L, 3.0));
+
+        assertThatThrownBy(() -> service.gradeAttempt(10L, 5L, TEACHER, Map.of(50L, 0.0)))
+                .hasMessage(ExamServiceImpl.ALREADY_GRADED);
+        assertThat(attempt.getScore()).isEqualTo(100.0);
+    }
+
+    @Test
+    void gradeAttempt_shouldNotFindAnotherCoursesAttempt() {
+        ExamAttempt attempt = waitingAttempt();
+        Course other = new Course();
+        other.setCourseId(11L);
+        attempt.setExam(new Exam());
+        attempt.getExam().setCourse(other);
+
+        assertThatThrownBy(() -> service.gradeAttempt(10L, 5L, TEACHER, Map.of(50L, 3.0)))
+                .isInstanceOf(EntityNotFoundException.class);
+        assertThatThrownBy(() -> service.gradeAttempt(10L, 6L, TEACHER, Map.of()))
+                .isInstanceOf(EntityNotFoundException.class);
+    }
+
+    @Test
+    void grading_shouldBeOnlyForTheCourseTeacher() {
+        doThrow(new AccessDeniedException("no")).when(courseAccessService).ensureCanManageCourse(course, TEACHER);
+
+        assertThatThrownBy(() -> service.getAttemptsToGrade(10L, TEACHER)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> service.gradeAttempt(10L, 5L, TEACHER, Map.of())).isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void attemptsToGrade_shouldComeFromTheRepository() {
+        List<ExamAttempt> attempts = List.of(new ExamAttempt());
+        when(attemptRepository.findByExam_Course_CourseIdAndScoreIsNullOrderBySubmittedAtAsc(10L)).thenReturn(attempts);
+        when(attemptRepository.countByExam_Course_CourseIdAndScoreIsNull(10L)).thenReturn(1L);
+
+        assertThat(service.getAttemptsToGrade(10L, TEACHER)).isEqualTo(attempts);
+        assertThat(service.countAttemptsToGrade(10L)).isEqualTo(1);
     }
 }

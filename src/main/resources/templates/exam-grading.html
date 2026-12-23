@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="'Exam grading - ' + ${course.title}">Exam grading</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+</head>
+<body>
+
+<nav class="navbar navbar-light bg-light border-bottom">
+    <div class="container-fluid">
+        <a class="navbar-brand fw-semibold" th:href="@{/home}">Virtual Teacher</a>
+        <ul class="navbar-nav flex-row gap-3 me-auto">
+            <li class="nav-item"><a class="nav-link" th:href="@{/home}">Home</a></li>
+            <li class="nav-item"><a class="nav-link" th:href="@{/courses}">Courses</a></li>
+        </ul>
+    </div>
+</nav>
+
+<div class="container py-4">
+    <div th:if="${msg}" class="alert alert-success" role="alert" th:text="${msg}">Saved</div>
+    <div th:if="${error}" class="alert alert-danger" role="alert" th:text="${error}">Error</div>
+
+    <h1 class="h4 mb-1">Grade open answers</h1>
+    <p>
+        <a th:href="@{/courses/{id}(id=${course.courseId})}" th:text="${course.title}">Course</a>
+        · <a th:href="@{/courses/{id}/exam/manage(id=${course.courseId})}">Entrance exam</a>
+    </p>
+
+    <p class="text-muted" id="nothing-to-grade" th:if="${#lists.isEmpty(attempts)}">Nothing to grade.</p>
+
+    <form method="post" class="card shadow-sm mb-3" th:each="attempt : ${attempts}"
+          th:action="@{/courses/{id}/exam/manage/grading/{a}(id=${course.courseId},a=${attempt.attemptId})}">
+        <div class="card-body">
+            <h2 class="h6">
+                <span th:text="${attempt.student.firstName + ' ' + attempt.student.lastName}">Anna A</span>
+                <span class="text-muted small"
+                      th:text="${#temporals.format(attempt.submittedAt, 'dd MMM yyyy HH:mm')}">01 Jan 2027 10:00</span>
+            </h2>
+            <!-- answers without points are the open ones; the others are already graded -->
+            <div class="border-top py-2" th:each="answer : ${attempt.answers}" th:if="${answer.points == null}">
+                <div class="fw-medium" th:text="${answer.question.text}">Question?</div>
+                <div class="my-2" style="white-space: pre-wrap" th:text="${answer.text}">Answer</div>
+                <label class="form-label small" th:for="${'points_' + answer.answerId}"
+                       th:text="${'Points (0 to ' + answer.question.points + ')'}">Points (0 to 5)</label>
+                <input class="form-control" style="max-width: 10rem" type="number" step="any" min="0" required
+                       th:max="${answer.question.points}"
+                       th:id="${'points_' + answer.answerId}" th:name="${'points_' + answer.answerId}">
+            </div>
+            <button class="btn btn-primary">Save grade</button>
+            <span class="form-text ms-2">A saved grade is final.</span>
+        </div>
+    </form>
+</div>
+</body>
+</html>

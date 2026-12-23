@@ -8,13 +8,15 @@ import lombok.Setter;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
-/** SCRUM-16: a student's answer to one question; no selected option means unanswered. */
+/** SCRUM-16: a student's answer to one question; no selected option and no text means unanswered. */
 @Entity
 @Getter
 @Setter
 @NoArgsConstructor
 @Table(name = "exam_answers")
 public class ExamAnswer {
+
+    public static final int MAX_TEXT_LENGTH = 5000;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -35,7 +37,11 @@ public class ExamAnswer {
             inverseJoinColumns = @JoinColumn(name = "option_id"))
     private Set<QuestionOption> selectedOptions = new LinkedHashSet<>();
 
-    /** Points the grader gave. */
-    @Column(name = "points", nullable = false)
-    private double points;
+    /** SCRUM-18: the answer to an open question. */
+    @Column(name = "answer_text", length = MAX_TEXT_LENGTH)
+    private String text;
+
+    /** Points the grader or the teacher gave; null while it waits for the teacher (SCRUM-18). */
+    @Column(name = "points")
+    private Double points;
 }

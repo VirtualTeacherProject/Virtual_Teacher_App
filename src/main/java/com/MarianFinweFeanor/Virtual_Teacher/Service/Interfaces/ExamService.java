@@ -2,6 +2,7 @@ package com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces;
 
 import com.MarianFinweFeanor.Virtual_Teacher.Model.Exam;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.ExamAttempt;
+import com.MarianFinweFeanor.Virtual_Teacher.Model.QuestionType;
 
 import java.util.List;
 import java.util.Map;
@@ -21,25 +22,45 @@ public interface ExamService {
     /** Sets the minimum grade and whether the exam is required; creates the exam on first use. */
     void saveSettings(Long courseId, String managerEmail, Double minimumGrade, boolean active);
 
-    /** Blank options are ignored; correctOption is an index into the given list. */
-    void addMultipleChoiceQuestion(Long courseId, String managerEmail, String text, Integer points,
-                                   List<String> options, Integer correctOption);
+    /**
+     * Blank options are ignored; correctOptions are indexes into the given list.
+     * An open question (SCRUM-18) ignores both.
+     */
+    void addQuestion(Long courseId, String managerEmail, QuestionType type, String text, Integer points,
+                     List<String> options, List<Integer> correctOptions);
 
     void deleteQuestion(Long courseId, Long questionId, String managerEmail);
 
     /** True once anybody has taken the exam: its questions can no longer change. */
     boolean hasAttempts(Long courseId);
 
+    /** SCRUM-18: attempts with an open answer that is not graded yet, oldest first. */
+    List<ExamAttempt> getAttemptsToGrade(Long courseId, String managerEmail);
+
+    long countAttemptsToGrade(Long courseId);
+
+    /** SCRUM-18: points per answer id, for every answer that waits; settles the score and the result. */
+    ExamAttempt gradeAttempt(Long courseId, Long attemptId, String managerEmail, Map<Long, Double> points);
+
     // --- students ---
 
     /** The active exam of a published course; not found otherwise. */
     Exam getActiveExam(Long courseId);
 
-    /** False for managers, enrolled students and students who have already passed. */
+    /**
+     * False for managers, enrolled students, students who have already passed and
+     * students whose last attempt still waits for grading.
+     */
     boolean canTakeExam(Long courseId, String userEmail);
 
-    /** Grades and stores an attempt. answers: question id to the chosen option ids. */
-    ExamAttempt submit(Long courseId, String userEmail, Map<Long, List<Long>> answers);
+    /** SCRUM-18: the user has an attempt a teacher still has to grade. */
+    boolean isWaitingForGrading(Long courseId, String userEmail);
+
+    /**
+     * Grades and stores an attempt; without a score when a teacher has to grade it.
+     * answers: question id to the chosen option ids, or to the text of an open answer.
+     */
+    ExamAttempt submit(Long courseId, String userEmail, Map<Long, List<String>> answers);
 
     /** The user's own attempts, newest first. */
     List<ExamAttempt> getOwnAttempts(Long courseId, String userEmail);

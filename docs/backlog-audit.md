@@ -12,9 +12,9 @@ Sizes: **S** = up to a day, **M** = 2–4 days, **L** = a week or more, for one 
 
 | Status | Count | Tickets |
 |---|---|---|
-| DONE | 37 | 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 19, 20, 22, 23, 24, 25, 27, 28, 29, 31, 34, 35, 36, 41 (duplicate of 20), 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54 |
+| DONE | 38 | 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 18, 19, 20, 22, 23, 24, 25, 27, 28, 29, 31, 34, 35, 36, 41 (duplicate of 20), 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54 |
 | PARTIAL | 2 | 13, 40 |
-| NOT STARTED | 10 | 17, 18, 26, 30, 32, 33, 37, 39, plus 14 and 38 (requirements unclear) |
+| NOT STARTED | 9 | 17, 26, 30, 32, 33, 37, 39, plus 14 and 38 (requirements unclear) |
 
 ### Status changes since the 2026-11-16 audit
 
@@ -24,7 +24,8 @@ Sizes: **S** = up to a day, **M** = 2–4 days, **L** = a week or more, for one 
 | SCRUM-10 | NOT STARTED | DONE | `c300588` [PR #15 `eb3664c`] |
 | SCRUM-12 | PARTIAL | DONE | `d8bf3d1`, `c1759c8` [`eca7feb`] |
 | SCRUM-15 | NOT STARTED | DONE | `d8bf3d1`, `e695d8b` [`eca7feb`] |
-| SCRUM-16 | NOT STARTED | DONE | `feature/SCRUM-16-entrance-exam` (2026-12-23) |
+| SCRUM-16 | NOT STARTED | DONE | `fa98816` (2026-12-23) |
+| SCRUM-18 | NOT STARTED | DONE | `feature/SCRUM-18-question-types` (2026-12-23) |
 | SCRUM-19 | PARTIAL | DONE | `cfe08f6` [`eca7feb`] |
 | SCRUM-20 | NOT STARTED | DONE | `a0d77bc` [`1490a55`] |
 | SCRUM-22 | PARTIAL | DONE | `773407b` |
@@ -64,7 +65,8 @@ SCRUM-13 and SCRUM-40 stay PARTIAL. All other tickets keep their status.
 | SCRUM-11 Admins have teacher functionality | `64f6e3e` [PR #14 `2c3b95c`]. `UserServiceImpl.ensureApprovedTeacher` returns early for admins; `canManageCourses` in `Config/GlobalModelAttributes.java`. | — |
 | SCRUM-12 Admin manage courses/users, approve teachers/admins | `d8bf3d1`, `c1759c8` [`eca7feb`]. `Controller/AdminUserController.java`, `Controller/AdminCourseController.java`; deletes go through `Service/ContentCleanupServiceImpl.java`; `UserServiceImpl.countByRole` now queries the repository. | — |
 | SCRUM-15 Deletion policy | `d8bf3d1`, `e695d8b` [`eca7feb`]. `Service/ContentCleanupServiceImpl.java` (`deleteLectureContent`, `deleteCourseContent`, `deleteUserContent`); `EntityInUseException` when a user still teaches courses. | — |
-| SCRUM-16 Entrance exam with minimum grade | `feature/SCRUM-16-entrance-exam`. `Service/ExamServiceImpl.java`, `Service/MultipleChoiceGrader.java`, `Controller/ExamMvcController.java`, `Model/Exam*.java`, `templates/exam.html`, `templates/exam-manage.html`, `db/migration/V14__entrance_exams.sql`; `ExamServiceImplTest`, `ExamFlowIntegrationTest`, `ExamMvcTest`. | Multiple choice only; other types are SCRUM-18, times SCRUM-17/33. |
+| SCRUM-16 Entrance exam with minimum grade | `fa98816`. `Service/ExamServiceImpl.java`, `Service/ChoiceGrader.java` (was `MultipleChoiceGrader`), `Controller/ExamMvcController.java`, `Model/Exam*.java`, `templates/exam.html`, `templates/exam-manage.html`, `db/migration/V14__entrance_exams.sql`; `ExamServiceImplTest`, `ExamFlowIntegrationTest`, `ExamMvcTest`. | Start and end times are SCRUM-17/33. |
+| SCRUM-18 MCQ, MSQ, teacher-graded OEQ | `feature/SCRUM-18-question-types`. `Model/MultipleSelectQuestion.java`, `Model/OpenQuestion.java`, `Service/ChoiceGrader.java`, `Service/OpenQuestionGrader.java`, `ExamServiceImpl.gradeAttempt`, `templates/exam-grading.html`, `db/migration/V15__exam_question_types.sql`; tests in `ExamServiceImplTest`, `ExamFlowIntegrationTest`, `ExamMvcTest`. | No email when an attempt is graded; the student sees it on the exam page. |
 | SCRUM-19 User search | `cfe08f6` [`eca7feb`]. `UserServiceImpl.getAllUsers(firstName, lastName, email)` builds a `UserSpecification`; search on `templates/admin/users.html` and `GET /api/users`. | — |
 | SCRUM-20 Lecture notes | `a0d77bc` [`1490a55`]. `Model/LectureNote.java` (max 5000), `Service/LectureNoteServiceImpl.java`, notes panel in `templates/lecture-detail.html`. | — |
 | SCRUM-22 Drafts hidden from students | `ff69e34`, `c300588`, `773407b`. `CourseServiceImpl.getVisibleCourses` / `searchVisibleCoursesByTitle`, `CourseAccessServiceImpl.ensureCanViewCourse` on the lecture routes, enrolment refused for drafts. `CourseRestController`: `GET /api/courses` returns `getVisibleCourses(email, canManageCourses)`, and `GET /api/courses/{id}` answers 404 when `canViewCourse` is false. `CourseRestControllerTest` (6 tests). | Any approved teacher can open any draft by id (same as the course page); the list shows only their own drafts. Kept on purpose in SCRUM-52 (viewing stays open; see issue 10). |
@@ -108,7 +110,6 @@ None of these have a commit, entity, repository, migration or dependency on `mai
 |---|---|---|---|
 | SCRUM-14 Teacher access limited to administrative part of sessions | Nothing maps to "sessions". Requirements unclear; if it means "a teacher manages only their own courses", SCRUM-52 did it. | Unknown | Acceptance criteria first |
 | SCRUM-17 Exam start/end times | `Model/Exam` (SCRUM-16) has no times yet; `ExamServiceImpl.getActiveExam` is where the window belongs. | S | None |
-| SCRUM-18 MCQ, MSQ, teacher-graded OEQ | MCQ exists (SCRUM-16). MSQ: a `ChoiceQuestion` subclass and a grader; OEQ also needs an answer text, a "waiting for grading" attempt and a grading page. | M | None |
 | SCRUM-26 Database relationship diagrams | No diagram in `README.md` or `docs/`. `db/migration/V1`–`V6` are now the accurate schema source (`db/database.sql` is stale). | S | None |
 | SCRUM-30 Groups of enrolled students | No group entity. | M | None |
 | SCRUM-32 Tutoring availability on teacher profile | `Controller/ProfileMvcController.java` edits only names, picture and status; no public teacher profile. | M | None |
@@ -120,7 +121,7 @@ None of these have a commit, entity, repository, migration or dependency on `mai
 ## Groupings
 
 - **SCRUM-28 / 29 / 45 / 51 (attendance and progression).** 45 is the flag, 28 the roll call, 51 live lectures plus self-paced completion and in-order unlocking (all done); 29 is the student view of their own attendance. The group is finished. Attendance exists only for live lectures; self-paced courses use completion instead.
-- **SCRUM-16 / 17 / 18 / 33 (entrance exams).** One epic; 16 is done, then 18, 17 and 33 (a small rule on top of 17).
+- **SCRUM-16 / 17 / 18 / 33 (entrance exams).** One epic; 16 and 18 are done, then 17 and 33 (a small rule on top of 17).
 - **SCRUM-16 / 48 (enrolment preconditions).** 48 is done and built the hook: `EnrollmentServiceImpl.enroll` calls `CoursePrerequisiteService.ensurePrerequisitesMet`; SCRUM-16 (done) added `ExamService.ensureExamPassed` next to it.
 - **SCRUM-43 / 44 / 46, plus the emailed half of 47 (email).** Same mail configuration; 43 built `MailService` and the `user_tokens` table, 46 the after-commit async mail pattern that 44 and 47 reuse. The group is finished.
 - **SCRUM-13 / 14 / 37 / 52 (who may edit a course).** 52 enforces ownership through `CourseAccessService.canManageCourse` (done); 37 builds on it and 14 probably asks for it.
@@ -171,8 +172,9 @@ None of these have a commit, entity, repository, migration or dependency on `mai
 | ~~2c~~ | ~~SCRUM-53 (security: mass assignment, issue 13)~~ | done | Done on `267d3e4` (2026-12-10). |
 | ~~3~~ | ~~SCRUM-43 → 46 → 44~~ | done | 43 done on `c66c3db` (mail setup and tokens); 46 done on `2359326` (enrolment confirmation, after-commit async listener); 44 done on `5d53cb7` (2026-12-15). |
 | ~~4~~ | ~~SCRUM-47~~ | done | Done on `f912e0d` (2026-12-13). |
-| ~~5a~~ | ~~SCRUM-16~~ | done | Done on `feature/SCRUM-16-entrance-exam` (2026-12-23): question hierarchy, pluggable graders, enrolment check. |
-| 5b | SCRUM-18 → 17 → 33 | M + S + S | Builds on SCRUM-16; rules decided 2026-12-23, see docs/backlog.md, section 7. |
+| ~~5a~~ | ~~SCRUM-16~~ | done | Done on `fa98816` (2026-12-23): question hierarchy, pluggable graders, enrolment check. |
+| ~~5b~~ | ~~SCRUM-18~~ | done | Done on `feature/SCRUM-18-question-types` (2026-12-23). |
+| 5c | SCRUM-17 → 33 | S + S | Builds on SCRUM-16; rules decided 2026-12-23, see docs/backlog.md, section 7. |
 | 6 | SCRUM-30, SCRUM-32 | M + M | Independent; lower priority. |
 | 7 | SCRUM-37 | M | Builds on SCRUM-52 (done). |
 | Any time | SCRUM-26, SCRUM-39 | S + S | No dependencies; the schema is stable after SCRUM-50. |
@@ -183,4 +185,4 @@ None of these have a commit, entity, repository, migration or dependency on `mai
 
 Also worth doing: reword SCRUM-13 (URL vs upload). Before the exam epic (agreed 2026-12-18), one branch each: issue 8 (done), issue 7 (done), issue 9 (done), issue 6 (done), issue 20 (debug `System.out.println` cleanup, done), issue 21 (Dependabot alerts, added 2026-12-22, done), then issue 5 (CSRF, web forms only, done). Issue 13 was fixed by SCRUM-53 (step 2c), issue 14 by `ace6612`, issue 15 by SCRUM-54, issue 16 by `46abacf`, issue 17 by `c69e4a4`, issue 18 by `b19b612`, issue 19 by `ad9df2a`, issue 8 by `d2f58c3`, issue 7 by `b6f1107`, issue 9 by `4f9aef7`, issue 6 by `f2d379b`, issue 20 by `0c961aa`, issue 21 by `b3d1552`, issue 5 by `6c17761`.
 
-**Where things stand (2026-12-23).** SCRUM-16 is finished on `feature/SCRUM-16-entrance-exam`, waiting to be merged into `main`; full suite: 849 tests, 0 failures, `Service` coverage 98.4% instruction / 94.1% branch. Latest migration: `V14__entrance_exams.sql`. Next: SCRUM-18 (multiple select, open questions and the teacher's grading page), then 17 and 33; the rules are in docs/backlog.md, section 7. Open issues: 10 and 12 (by design); CSRF for `/api/**` is conditional (issue 5, see its row for when to revisit). Blocked on requirements: SCRUM-14, SCRUM-38.
+**Where things stand (2026-12-23).** SCRUM-16 is merged (`fa98816`). SCRUM-18 is finished on `feature/SCRUM-18-question-types`, waiting to be merged into `main`; full suite: 880 tests, 0 failures, `Service` coverage 98.5% instruction / 94.5% branch. Latest migration: `V15__exam_question_types.sql`. The local H2 database was checked on 2026-12-23: every table still has the same rows as the backup from before the H2 upgrade (issue 21). Next: SCRUM-17 (start and end times), then 33; the rules are in docs/backlog.md, section 7. Open issues: 10 and 12 (by design); CSRF for `/api/**` is conditional (issue 5, see its row for when to revisit). Blocked on requirements: SCRUM-14, SCRUM-38.

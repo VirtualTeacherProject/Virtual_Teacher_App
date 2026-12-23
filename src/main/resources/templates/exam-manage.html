@@ -25,6 +25,11 @@
     <h1 class="h4 mb-1">Entrance exam</h1>
     <p><a th:href="@{/courses/{id}(id=${course.courseId})}" th:text="${course.title}">Course</a></p>
 
+    <p th:if="${toGrade > 0}">
+        <a id="grading-link" class="btn btn-warning" th:href="@{/courses/{id}/exam/manage/grading(id=${course.courseId})}"
+           th:text="${'Grade open answers (' + toGrade + ')'}">Grade open answers (1)</a>
+    </p>
+
     <form id="exam-settings-form" method="post" class="card shadow-sm mb-3"
           th:action="@{/courses/{id}/exam/manage(id=${course.courseId})}">
         <div class="card-body">
@@ -61,8 +66,9 @@
                         <span th:text="${stat.count + '. ' + question.text}">1. Question?</span>
                         <span class="text-muted small"
                               th:text="${'(' + question.points + (question.points == 1 ? ' point)' : ' points)')}">(1 point)</span>
+                        <span class="badge text-bg-light border" th:text="${question.type.label}">Multiple choice</span>
                     </div>
-                    <ul class="mb-0" th:if="${question.type.name() == 'MCQ'}">
+                    <ul class="mb-0" th:if="${question.type.name() != 'OEQ'}">
                         <li th:each="option : ${question.options}">
                             <span th:text="${option.text}">Option</span>
                             <span class="badge text-bg-success" th:if="${option.correct}">Correct</span>
@@ -80,25 +86,56 @@
     <form id="add-question-form" method="post" class="card shadow-sm" th:if="${!locked and !exam.active}"
           th:action="@{/courses/{id}/exam/manage/questions(id=${course.courseId})}">
         <div class="card-body">
-            <h2 class="h6">Add a multiple-choice question</h2>
+            <h2 class="h6">Add a question</h2>
+            <label class="form-label" for="type">Type</label>
+            <select class="form-select mb-3" id="type" name="type">
+                <option th:each="t : ${questionTypes}" th:value="${t.name()}" th:text="${t.label}">Multiple choice</option>
+            </select>
             <label class="form-label" for="text">Question</label>
             <textarea class="form-control mb-3" id="text" name="text" rows="2" required
                       th:maxlength="${maxTextLength}"></textarea>
             <label class="form-label" for="points">Points</label>
             <input class="form-control mb-3" style="max-width: 10rem" type="number" id="points" name="points"
                    min="1" th:max="${maxPoints}" value="1" required>
-            <p class="mb-2">Options: fill in at least two and select the correct one.</p>
-            <div class="input-group mb-2" th:each="i : ${#numbers.sequence(0, maxOptions - 1)}">
-                <div class="input-group-text">
-                    <input class="form-check-input mt-0" type="radio" name="correctOption" required
-                           th:value="${i}" th:attr="aria-label=${'Option ' + (i + 1) + ' is correct'}">
+            <!-- An open question has no options: the script below hides them, the server ignores them -->
+            <div id="options" th:data-min="${minOptions}">
+                <p class="mb-2">Options: fill in at least two and mark what is correct.</p>
+                <div class="input-group mb-2" th:each="i : ${#numbers.sequence(0, maxOptions - 1)}">
+                    <div class="input-group-text">
+                        <input class="form-check-input mt-0" type="checkbox" name="correctOption"
+                               th:value="${i}" th:aria-label="${'Option ' + (i + 1) + ' is correct'}">
+                    </div>
+                    <input class="form-control" type="text" name="option" maxlength="500"
+                           th:aria-label="${'Option ' + (i + 1)}">
                 </div>
-                <input class="form-control" type="text" name="option" maxlength="500"
-                       th:required="${i < minOptions}" th:attr="aria-label=${'Option ' + (i + 1)}">
             </div>
             <button class="btn btn-primary mt-2">Add question</button>
         </div>
     </form>
 </div>
+
+<!-- Fits the form to the question type and checks it before sending, so typed text is not lost -->
+<script th:if="${!locked and !exam.active}">
+    (function () {
+        const form = document.getElementById('add-question-form');
+        const type = document.getElementById('type');
+        const options = document.getElementById('options');
+        const marks = [...form.querySelectorAll('[name=correctOption]')];
+        const texts = [...form.querySelectorAll('[name=option]')];
+
+        function update() {
+            const open = type.value === 'OEQ';
+            options.hidden = open;
+            marks.forEach(m => { m.type = type.value === 'MCQ' ? 'radio' : 'checkbox'; });
+            texts.forEach((t, i) => {
+                t.required = !open && (i < Number(options.dataset.min) || marks[i].checked);
+            });
+            marks[0].setCustomValidity(open || marks.some(m => m.checked) ? '' : 'Mark a correct option.');
+        }
+
+        form.addEventListener('change', update);
+        update();
+    })();
+</script>
 </body>
 </html>

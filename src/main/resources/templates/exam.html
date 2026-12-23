@@ -34,15 +34,21 @@
             <h2 class="h6">Your attempts</h2>
             <div class="d-flex gap-3 border-top py-2" th:each="attempt : ${attempts}">
                 <span th:text="${#temporals.format(attempt.submittedAt, 'dd MMM yyyy HH:mm')}">01 Jan 2027 10:00</span>
-                <span th:text="${attempt.score + '%'}">40.0%</span>
-                <span class="badge align-self-center"
+                <span th:unless="${attempt.waitingForGrading}" th:text="${attempt.score + '%'}">40.0%</span>
+                <span class="badge align-self-center text-bg-warning" th:if="${attempt.waitingForGrading}">Waiting for grading</span>
+                <span class="badge align-self-center" th:unless="${attempt.waitingForGrading}"
                       th:classappend="${attempt.passed} ? 'text-bg-success' : 'text-bg-secondary'"
                       th:text="${attempt.passed} ? 'Passed' : 'Not passed'">Not passed</span>
             </div>
         </div>
     </div>
 
-    <p id="exam-closed" th:unless="${canTake}">
+    <p id="exam-waiting" th:if="${waiting}">
+        Your teacher still has to grade your open answers. If you do not pass, you can take the exam again then.
+        <a th:href="@{/courses/{id}(id=${course.courseId})}">Back to the course</a>
+    </p>
+
+    <p id="exam-closed" th:if="${!canTake and !waiting}">
         You do not need to take this exam.
         <a th:href="@{/courses/{id}(id=${course.courseId})}">Back to the course</a>
     </p>
@@ -56,9 +62,16 @@
                     <span class="text-muted small"
                           th:text="${'(' + question.points + (question.points == 1 ? ' point)' : ' points)')}">(1 point)</span>
                 </legend>
-                <th:block th:if="${question.type.name() == 'MCQ'}">
+                <p class="text-muted small mb-1" th:if="${question.type.name() == 'MSQ'}">
+                    Select all correct options. Only exactly the right selection gets the points.
+                </p>
+                <textarea class="form-control" rows="5" th:if="${question.type.name() == 'OEQ'}"
+                          th:name="${'question_' + question.questionId}" th:maxlength="${maxAnswerLength}"
+                          th:aria-label="${'Answer to question ' + stat.count}"></textarea>
+                <th:block th:if="${question.type.name() != 'OEQ'}">
                     <div class="form-check" th:each="option : ${question.options}">
                         <input class="form-check-input" type="radio"
+                               th:type="${question.type.name() == 'MSQ'} ? 'checkbox' : 'radio'"
                                th:id="${'option_' + option.optionId}"
                                th:name="${'question_' + question.questionId}"
                                th:value="${option.optionId}">

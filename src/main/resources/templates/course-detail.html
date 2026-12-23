@@ -191,7 +191,9 @@
                 <!-- SCRUM-16: entrance exam not passed yet -->
                 <a sec:authorize="hasRole('STUDENT')" id="take-exam-link" class="btn btn-success"
                    th:if="${!enrolled and #sets.isEmpty(missingRequiredIds) and blockedByExam and course.status == 'PUBLISHED'}"
-                   th:href="@{/courses/{id}/exam(id=${course.courseId})}">
+                   th:classappend="${examWaiting} ? 'disabled'"
+                   th:href="@{/courses/{id}/exam(id=${course.courseId})}"
+                   th:text="${examWaiting} ? 'Entrance exam is being graded' : 'Take the entrance exam'">
                     Take the entrance exam
                 </a>
 
@@ -199,6 +201,8 @@
                 <a th:if="${canManageCourse}" id="manage-exam-link" class="btn btn-outline-secondary"
                    th:href="@{/courses/{id}/exam/manage(id=${course.courseId})}">
                     Entrance Exam
+                    <span class="badge text-bg-warning" id="exams-to-grade" th:if="${examsToGrade > 0}"
+                          th:text="${examsToGrade + ' to grade'}">1 to grade</span>
                 </a>
 
                 <form sec:authorize="hasRole('STUDENT')" th:if="${enrolled}"

@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /** SCRUM-16: writing, failing, retaking and passing an entrance exam against a real (in-memory) database. */
 @DataJpaTest
 @ActiveProfiles("test")
-@Import({ExamServiceImpl.class, MultipleChoiceGrader.class, EnrollmentServiceImpl.class,
+@Import({ExamServiceImpl.class, ChoiceGrader.class, OpenQuestionGrader.class, EnrollmentServiceImpl.class,
         CoursePrerequisiteServiceImpl.class, CourseAccessServiceImpl.class, CertificateServiceImpl.class})
 class ExamFlowIntegrationTest {
 
@@ -53,9 +53,9 @@ class ExamFlowIntegrationTest {
 
     @Test
     void aStudentCanFail_retake_pass_andOnlyThenEnroll() {
-        examService.addMultipleChoiceQuestion(courseId, TEACHER, "1 + 1?", 1, List.of("2", "3", ""), 0);
+        examService.addQuestion(courseId, TEACHER, QuestionType.MCQ, "1 + 1?", 1, List.of("2", "3", ""), List.of(0));
         flushAndClear();
-        examService.addMultipleChoiceQuestion(courseId, TEACHER, "2 + 2?", 3, List.of("5", "4"), 1);
+        examService.addQuestion(courseId, TEACHER, QuestionType.MCQ, "2 + 2?", 3, List.of("5", "4"), List.of(1));
         flushAndClear();
         examService.saveSettings(courseId, TEACHER, 60.0, true);
         flushAndClear();
@@ -87,7 +87,7 @@ class ExamFlowIntegrationTest {
 
     @Test
     void aQuestionCanBeRemoved_whileNobodyHasTakenTheExam() {
-        examService.addMultipleChoiceQuestion(courseId, TEACHER, "1 + 1?", 1, List.of("2", "3"), 0);
+        examService.addQuestion(courseId, TEACHER, QuestionType.MCQ, "1 + 1?", 1, List.of("2", "3"), List.of(0));
         flushAndClear();
         Exam exam = examService.getExam(courseId).orElseThrow();
 
@@ -97,14 +97,47 @@ class ExamFlowIntegrationTest {
         assertThat(examService.getExam(courseId).orElseThrow().getQuestions()).isEmpty();
     }
 
+    // SCRUM-18
+    @Test
+    void anOpenAnswerWaitsForTheTeacher_thenDecidesTheResult() {
+        examService.addQuestion(courseId, TEACHER, QuestionType.MSQ, "Even?", 1, List.of("2", "3", "4"), List.of(0, 2));
+        examService.addQuestion(courseId, TEACHER, QuestionType.OEQ, "Why?", 3, List.of(), null);
+        examService.saveSettings(courseId, TEACHER, 60.0, true);
+        flushAndClear();
+
+        List<ExamQuestion> questions = examService.getActiveExam(courseId).getQuestions();
+        List<QuestionOption> options = ((ChoiceQuestion) questions.get(0)).getOptions();
+        Long attemptId = examService.submit(courseId, ANNA, Map.of(
+                questions.get(0).getQuestionId(),
+                List.of(options.get(0).getOptionId().toString(), options.get(2).getOptionId().toString()),
+                questions.get(1).getQuestionId(), List.of("Because."))).getAttemptId();
+        flushAndClear();
+
+        assertThat(examService.isWaitingForGrading(courseId, ANNA)).isTrue();
+        assertThat(examService.canTakeExam(courseId, ANNA)).isFalse();
+        assertThatThrownBy(() -> enrollmentService.enroll(ANNA, courseId)).isInstanceOf(IllegalStateException.class);
+        assertThat(examService.countAttemptsToGrade(courseId)).isEqualTo(1);
+        ExamAnswer open = examService.getAttemptsToGrade(courseId, TEACHER).get(0).getAnswers().stream()
+                .filter(a -> a.getPoints() == null).findFirst().orElseThrow();
+        assertThat(open.getText()).isEqualTo("Because.");
+
+        examService.gradeAttempt(courseId, attemptId, TEACHER, Map.of(open.getAnswerId(), 2.0));
+        flushAndClear();
+
+        assertThat(attemptRepository.findById(attemptId).orElseThrow().getScore()).isEqualTo(75.0);
+        assertThat(examService.countAttemptsToGrade(courseId)).isZero();
+        enrollmentService.enroll(ANNA, courseId);
+        assertThat(enrollmentService.isEnrolled(ANNA, courseId)).isTrue();
+    }
+
     /** The chosen option texts, one per question in order. */
-    private Map<Long, List<Long>> answers(String... texts) {
-        Map<Long, List<Long>> answers = new HashMap<>();
+    private Map<Long, List<String>> answers(String... texts) {
+        Map<Long, List<String>> answers = new HashMap<>();
         List<ExamQuestion> questions = examService.getActiveExam(courseId).getQuestions();
         for (int i = 0; i < texts.length; i++) {
             String text = texts[i];
             answers.put(questions.get(i).getQuestionId(), ((ChoiceQuestion) questions.get(i)).getOptions().stream()
-                    .filter(o -> o.getText().equals(text)).map(QuestionOption::getOptionId).toList());
+                    .filter(o -> o.getText().equals(text)).map(o -> o.getOptionId().toString()).toList());
         }
         return answers;
     }

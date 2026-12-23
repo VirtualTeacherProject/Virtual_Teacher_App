@@ -345,6 +345,9 @@ public class EnrollmentMvcController {
         // SCRUM-16: an active entrance exam must be passed before enrolling
         model.addAttribute("entranceExam", examService.getExam(id).orElse(null));
         model.addAttribute("blockedByExam", examService.isBlockedByExam(id, email));
+        // SCRUM-18: open answers a teacher still has to grade
+        model.addAttribute("examWaiting", email != null && examService.isWaitingForGrading(id, email));
+        model.addAttribute("examsToGrade", canManage ? examService.countAttemptsToGrade(id) : 0L);
 
         model.addAttribute("course", course);
         model.addAttribute("enrolled", enrolled);

@@ -152,6 +152,23 @@ class FlywayMigrationTest {
     }
 
     @Test
+    void v15_shouldGiveExistingAttemptsTheirExamsMinimumGrade() {   // SCRUM-18
+        flyway("14").migrate();
+        jdbc.update("insert into users (email, password, first_name, last_name, role, status, teacher_approved) "
+                + "values ('anna@test.com', 'x', 'Anna', 'A', 'STUDENT', 'ACTIVE', false)");
+        jdbc.update("insert into courses (title, topic, status, teacher_id) "
+                + "values ('Java', 'Programming', 'PUBLISHED', (select user_id from users))");
+        jdbc.update("insert into exams (course_id, minimum_grade) values ((select course_id from courses), 70)");
+        jdbc.update("insert into exam_attempts (exam_id, student_id, submitted_at, score, passed) values "
+                + "((select exam_id from exams), (select user_id from users), current_timestamp, 80, true)");
+
+        flyway().migrate();
+
+        assertThat(jdbc.queryForObject("select minimum_grade from exam_attempts", Double.class)).isEqualTo(70.0);
+        assertThat(jdbc.queryForObject("select score from exam_attempts", Double.class)).isEqualTo(80.0);
+    }
+
+    @Test
     void databaseFromBeforeFlyway_shouldNotBeMigratedAgain_onTheNextStart() {
         legacyDatabase();
         flyway().migrate();

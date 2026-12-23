@@ -2,8 +2,10 @@ package com.MarianFinweFeanor.Virtual_Teacher.Controller;
 
 import com.MarianFinweFeanor.Virtual_Teacher.Model.ChoiceQuestion;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.Exam;
+import com.MarianFinweFeanor.Virtual_Teacher.Model.ExamAnswer;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.ExamAttempt;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.ExamQuestion;
+import com.MarianFinweFeanor.Virtual_Teacher.Model.QuestionType;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CourseAccessService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.ExamService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.UserService;
@@ -25,6 +27,7 @@ import java.util.Map;
 public class ExamMvcController {
 
     static final String ANSWER_PREFIX = "question_";
+    static final String POINTS_PREFIX = "points_";
 
     private final ExamService examService;
     private final UserService userService;
@@ -50,11 +53,13 @@ public class ExamMvcController {
         model.addAttribute("exam", exam);
         model.addAttribute("course", exam.getCourse());
         model.addAttribute("canTake", examService.canTakeExam(courseId, principal.getName()));
+        model.addAttribute("waiting", examService.isWaitingForGrading(courseId, principal.getName()));
+        model.addAttribute("maxAnswerLength", ExamAnswer.MAX_TEXT_LENGTH);
         model.addAttribute("attempts", examService.getOwnAttempts(courseId, principal.getName()));
         return "exam";
     }
 
-    /** POST /courses/{courseId}/exam — parameters question_{questionId}={optionId} */
+    /** POST /courses/{courseId}/exam — parameters question_{questionId}={optionId or text} */
     @PostMapping
     @PreAuthorize("isAuthenticated()")
     public String submitExam(@PathVariable Long courseId,
@@ -63,6 +68,10 @@ public class ExamMvcController {
                              RedirectAttributes ra) {
         try {
             ExamAttempt attempt = examService.submit(courseId, principal.getName(), readAnswers(params));
+            if (attempt.isWaitingForGrading()) {   // SCRUM-18
+                ra.addFlashAttribute("msg", "Exam submitted. Your teacher will grade the open questions.");
+                return "redirect:/courses/" + courseId + "/exam";
+            }
             if (attempt.isPassed()) {
                 ra.addFlashAttribute("msg", "You passed with " + attempt.getScore() + "%. You can enroll now.");
                 return "redirect:/courses/" + courseId;
@@ -76,12 +85,11 @@ public class ExamMvcController {
         return "redirect:/courses/" + courseId + "/exam";
     }
 
-    private static Map<Long, List<Long>> readAnswers(MultiValueMap<String, String> params) {
-        Map<Long, List<Long>> answers = new HashMap<>();
+    private static Map<Long, List<String>> readAnswers(MultiValueMap<String, String> params) {
+        Map<Long, List<String>> answers = new HashMap<>();
         params.forEach((name, values) -> {
             if (name.startsWith(ANSWER_PREFIX)) {
-                answers.put(Long.valueOf(name.substring(ANSWER_PREFIX.length())),
-                        values.stream().map(Long::valueOf).toList());
+                answers.put(Long.valueOf(name.substring(ANSWER_PREFIX.length())), values);
             }
         });
         return answers;
@@ -98,6 +106,8 @@ public class ExamMvcController {
         model.addAttribute("exam", exam);
         model.addAttribute("course", exam.getCourse());
         model.addAttribute("locked", examService.hasAttempts(courseId));
+        model.addAttribute("toGrade", examService.countAttemptsToGrade(courseId));   // SCRUM-18
+        model.addAttribute("questionTypes", QuestionType.values());
         model.addAttribute("maxOptions", ChoiceQuestion.MAX_OPTIONS);
         model.addAttribute("minOptions", ChoiceQuestion.MIN_OPTIONS);
         model.addAttribute("maxPoints", ExamQuestion.MAX_POINTS);
@@ -129,16 +139,17 @@ public class ExamMvcController {
     @PostMapping("/manage/questions")
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
     public String addQuestion(@PathVariable Long courseId,
+                              @RequestParam(defaultValue = "MCQ") QuestionType type,
                               @RequestParam(required = false) String text,
                               @RequestParam(required = false) Integer points,
-                              @RequestParam(required = false) Integer correctOption,
+                              @RequestParam(required = false) List<Integer> correctOption,
                               // read from the map: a List<String> parameter would split one value at its commas
                               @RequestParam MultiValueMap<String, String> params,
                               Principal principal,
                               RedirectAttributes ra) {
         userService.ensureApprovedTeacher(principal.getName());
         try {
-            examService.addMultipleChoiceQuestion(courseId, principal.getName(), text, points,
+            examService.addQuestion(courseId, principal.getName(), type, text, points,
                     params.getOrDefault("option", List.of()), correctOption);
             ra.addFlashAttribute("msg", "Question added.");
         } catch (IllegalArgumentException ex) {
@@ -162,6 +173,45 @@ public class ExamMvcController {
             ra.addFlashAttribute("error", ex.getMessage());
         }
         return manageUrl(courseId);
+    }
+
+    // --- Grading open answers (SCRUM-18) -------------------------------------------
+
+    /** GET /courses/{courseId}/exam/manage/grading (TEACHER/ADMIN) */
+    @GetMapping("/manage/grading")
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
+    public String showGrading(@PathVariable Long courseId, Principal principal, Model model) {
+        userService.ensureApprovedTeacher(principal.getName());
+        model.addAttribute("attempts", examService.getAttemptsToGrade(courseId, principal.getName()));
+        model.addAttribute("course", examService.getManagedExam(courseId, principal.getName()).getCourse());
+        return "exam-grading";
+    }
+
+    /** POST /courses/{courseId}/exam/manage/grading/{attemptId} (TEACHER/ADMIN) — parameters points_{answerId} */
+    @PostMapping("/manage/grading/{attemptId}")
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
+    public String gradeAttempt(@PathVariable Long courseId,
+                               @PathVariable Long attemptId,
+                               @RequestParam Map<String, String> params,
+                               Principal principal,
+                               RedirectAttributes ra) {
+        userService.ensureApprovedTeacher(principal.getName());
+        try {
+            Map<Long, Double> points = new HashMap<>();
+            params.forEach((name, value) -> {
+                if (name.startsWith(POINTS_PREFIX)) {
+                    points.put(Long.valueOf(name.substring(POINTS_PREFIX.length())), Double.valueOf(value));
+                }
+            });
+            ExamAttempt attempt = examService.gradeAttempt(courseId, attemptId, principal.getName(), points);
+            ra.addFlashAttribute("msg", "Graded: " + attempt.getScore() + "%, "
+                    + (attempt.isPassed() ? "passed." : "not passed."));
+        } catch (NumberFormatException ex) {
+            ra.addFlashAttribute("error", "Points must be numbers.");
+        } catch (IllegalArgumentException ex) {
+            ra.addFlashAttribute("error", ex.getMessage());
+        }
+        return manageUrl(courseId) + "/grading";
     }
 
     private static String manageUrl(Long courseId) {

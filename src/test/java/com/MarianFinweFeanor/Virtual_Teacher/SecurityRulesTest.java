@@ -208,6 +208,8 @@ class SecurityRulesTest {
         mockMvc.perform(get("/courses/1/exam/manage")).andExpect(status().isForbidden());
         mockMvc.perform(post("/courses/1/exam/manage").with(csrf())).andExpect(status().isForbidden());
         mockMvc.perform(post("/courses/1/exam/manage/questions").with(csrf())).andExpect(status().isForbidden());
+        mockMvc.perform(get("/courses/1/exam/manage/grading")).andExpect(status().isForbidden());
+        mockMvc.perform(post("/courses/1/exam/manage/grading/1").with(csrf())).andExpect(status().isForbidden());
         mockMvc.perform(post("/courses/1/exam/manage/questions/1/delete").with(csrf()))
                 .andExpect(status().isForbidden());
     }

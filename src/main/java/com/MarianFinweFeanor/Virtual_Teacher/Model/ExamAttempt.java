@@ -33,14 +33,23 @@ public class ExamAttempt {
     @Column(name = "submitted_at", nullable = false)
     private LocalDateTime submittedAt;
 
-    /** Percentage of the exam's points, rounded to two decimals. */
-    @Column(name = "score", nullable = false)
-    private double score;
+    /** Percentage of the exam's points, rounded to two decimals; null while it waits for grading (SCRUM-18). */
+    @Column(name = "score")
+    private Double score;
 
-    /** Decided at submission: a later change of the minimum grade does not touch it. */
+    /** The exam's minimum grade at submission: a later change does not touch this attempt. */
+    @Column(name = "minimum_grade", nullable = false)
+    private double minimumGrade;
+
+    /** False while the attempt waits for grading. */
     @Column(name = "passed", nullable = false)
     private boolean passed;
 
     @OneToMany(mappedBy = "attempt", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ExamAnswer> answers = new ArrayList<>();
+
+    /** SCRUM-18: a teacher still has to grade an open answer. */
+    public boolean isWaitingForGrading() {
+        return score == null;
+    }
 }

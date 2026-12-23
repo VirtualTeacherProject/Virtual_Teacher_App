@@ -63,7 +63,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @Import({CourseServiceImpl.class, LectureServiceImpl.class, UserServiceImpl.class,
         EnrollmentServiceImpl.class, com.MarianFinweFeanor.Virtual_Teacher.Service.CertificateServiceImpl.class, ContentCleanupServiceImpl.class,
         com.MarianFinweFeanor.Virtual_Teacher.Service.CoursePrerequisiteServiceImpl.class,   // SCRUM-48
-        com.MarianFinweFeanor.Virtual_Teacher.Service.ExamServiceImpl.class, com.MarianFinweFeanor.Virtual_Teacher.Service.MultipleChoiceGrader.class,   // SCRUM-16
+        com.MarianFinweFeanor.Virtual_Teacher.Service.ExamServiceImpl.class, com.MarianFinweFeanor.Virtual_Teacher.Service.ChoiceGrader.class,   // SCRUM-16
         com.MarianFinweFeanor.Virtual_Teacher.Service.CourseAccessServiceImpl.class,
         com.MarianFinweFeanor.Virtual_Teacher.Service.EmailVerificationServiceImpl.class,   // SCRUM-43
         com.MarianFinweFeanor.Virtual_Teacher.Service.ReferralServiceImpl.class,            // SCRUM-44
@@ -215,14 +215,15 @@ class DeletionPolicyIntegrationTest {
         em.clear();
         String manager = teacher.getEmail();
         em.getEntityManager().createQuery("update User u set u.teacherApproved = true").executeUpdate();
-        examService.addMultipleChoiceQuestion(of.getCourseId(), manager, "1 + 1?", 1, java.util.List.of("2", "3"), 0);
+        examService.addQuestion(of.getCourseId(), manager, com.MarianFinweFeanor.Virtual_Teacher.Model.QuestionType.MCQ,
+                "1 + 1?", 1, java.util.List.of("2", "3"), java.util.List.of(0));
         examService.saveSettings(of.getCourseId(), manager, 50.0, true);
         flushAndClear();
         var question = (com.MarianFinweFeanor.Virtual_Teacher.Model.ChoiceQuestion)
                 examService.getActiveExam(of.getCourseId()).getQuestions().get(0);
         for (User student : students) {
             examService.submit(of.getCourseId(), student.getEmail(), java.util.Map.of(
-                    question.getQuestionId(), java.util.List.of(question.getOptions().get(1).getOptionId())));
+                    question.getQuestionId(), java.util.List.of(question.getOptions().get(1).getOptionId().toString())));
         }
         flushAndClear();
     }

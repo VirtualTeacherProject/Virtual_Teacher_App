@@ -15,9 +15,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -34,7 +37,9 @@ public class ExamServiceImpl implements ExamService {
     static final String STILL_ACTIVE = "Stop requiring the exam before changing its questions.";
     static final String LOCKED = "Students have already taken this exam, so its questions can no longer change.";
     static final String BAD_ANSWER = "The answers do not match the exam. Please reload the page and try again.";
-    static final String CANNOT_TAKE = "You cannot take this exam: you manage the course, are enrolled or have already passed.";
+    static final String CANNOT_TAKE = "You cannot take this exam: you manage the course, are enrolled, have already passed "
+            + "or wait for your last attempt to be graded.";
+    static final String ALREADY_GRADED = "This attempt has already been graded.";
     static final String NOT_PASSED = "Pass the entrance exam before enrolling.";
 
     private final ExamRepository examRepository;
@@ -100,18 +105,24 @@ public class ExamServiceImpl implements ExamService {
     }
 
     @Override
-    public void addMultipleChoiceQuestion(Long courseId, String managerEmail, String text, Integer points,
-                                          List<String> options, Integer correctOption) {
+    public void addQuestion(Long courseId, String managerEmail, QuestionType type, String text, Integer points,
+                            List<String> options, List<Integer> correctOptions) {
         Exam exam = getManagedExam(courseId, managerEmail);
         ensureQuestionsCanChange(exam);
 
-        MultipleChoiceQuestion question = new MultipleChoiceQuestion();
+        ExamQuestion question = switch (type) {
+            case MCQ -> new MultipleChoiceQuestion();
+            case MSQ -> new MultipleSelectQuestion();
+            case OEQ -> new OpenQuestion();
+        };
         question.setText(required(text, "Question text", ExamQuestion.MAX_TEXT_LENGTH));
         if (points == null || points < 1 || points > ExamQuestion.MAX_POINTS) {
             throw new IllegalArgumentException("Points must be between 1 and " + ExamQuestion.MAX_POINTS + ".");
         }
         question.setPoints(points);
-        addOptions(question, options, correctOption == null ? Set.of() : Set.of(correctOption));
+        if (question instanceof ChoiceQuestion choice) {
+            addOptions(choice, options, correctOptions == null ? Set.of() : new HashSet<>(correctOptions));
+        }
 
         question.setExam(exam);
         question.setQuestionOrder(exam.getQuestions().stream()
@@ -169,8 +180,14 @@ public class ExamServiceImpl implements ExamService {
         if (question.getOptions().stream().map(o -> o.getText().toLowerCase()).distinct().count() < count) {
             throw new IllegalArgumentException("Two options are the same.");
         }
-        if (question.getOptions().stream().noneMatch(QuestionOption::isCorrect)) {
-            throw new IllegalArgumentException("Mark one of the filled-in options as correct.");
+        long marked = question.getOptions().stream().filter(QuestionOption::isCorrect).count();
+        // fewer than sent: an empty option was marked as correct
+        if (marked == 0 || marked < correct.size()) {
+            throw new IllegalArgumentException("Mark only filled-in options as correct, and at least one.");
+        }
+        if (question.getType() == QuestionType.MCQ && marked > 1) {
+            throw new IllegalArgumentException("A multiple-choice question has exactly one correct option. "
+                    + "Use multiple select for more.");
         }
     }
 
@@ -180,6 +197,46 @@ public class ExamServiceImpl implements ExamService {
             throw new IllegalArgumentException(name + " must have 1 to " + maxLength + " characters.");
         }
         return trimmed;
+    }
+
+    // --- grading open answers (SCRUM-18) -------------------------------------------
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ExamAttempt> getAttemptsToGrade(Long courseId, String managerEmail) {
+        getManagedExam(courseId, managerEmail);
+        return attemptRepository.findByExam_Course_CourseIdAndScoreIsNullOrderBySubmittedAtAsc(courseId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long countAttemptsToGrade(Long courseId) {
+        return attemptRepository.countByExam_Course_CourseIdAndScoreIsNull(courseId);
+    }
+
+    @Override
+    public ExamAttempt gradeAttempt(Long courseId, Long attemptId, String managerEmail, Map<Long, Double> points) {
+        getManagedExam(courseId, managerEmail);
+        ExamAttempt attempt = attemptRepository.findById(attemptId)
+                .filter(a -> courseId.equals(a.getExam().getCourse().getCourseId()))
+                .orElseThrow(() -> new EntityNotFoundException("Exam attempt", attemptId));
+        // final: the student may have enrolled or taken the exam again since
+        if (!attempt.isWaitingForGrading()) {
+            throw new IllegalArgumentException(ALREADY_GRADED);
+        }
+
+        List<ExamAnswer> waiting = attempt.getAnswers().stream().filter(a -> a.getPoints() == null).toList();
+        // all are checked before any is changed, so a refused form changes nothing
+        for (ExamAnswer answer : waiting) {
+            Double given = points.get(answer.getAnswerId());
+            int max = answer.getQuestion().getPoints();
+            if (given == null || !(given >= 0 && given <= max)) {
+                throw new IllegalArgumentException("Give every answer points between 0 and its maximum.");
+            }
+        }
+        waiting.forEach(answer -> answer.setPoints(points.get(answer.getAnswerId())));
+        settle(attempt);
+        return attempt;
     }
 
     // --- taking ------------------------------------------------------------------
@@ -199,11 +256,18 @@ public class ExamServiceImpl implements ExamService {
         Exam exam = getActiveExam(courseId);
         return !courseAccessService.canManageCourse(exam.getCourse(), userEmail)
                 && !enrollmentRepository.existsByStudent_EmailAndCourse_CourseId(userEmail, courseId)
-                && !hasPassed(courseId, userEmail);
+                && !hasPassed(courseId, userEmail)
+                && !isWaitingForGrading(courseId, userEmail);
     }
 
     @Override
-    public ExamAttempt submit(Long courseId, String userEmail, Map<Long, List<Long>> answers) {
+    @Transactional(readOnly = true)
+    public boolean isWaitingForGrading(Long courseId, String userEmail) {
+        return attemptRepository.existsByExam_Course_CourseIdAndStudent_EmailAndScoreIsNull(courseId, userEmail);
+    }
+
+    @Override
+    public ExamAttempt submit(Long courseId, String userEmail, Map<Long, List<String>> answers) {
         Exam exam = getActiveExam(courseId);
         if (!canTakeExam(courseId, userEmail)) {
             throw new IllegalStateException(CANNOT_TAKE);
@@ -221,37 +285,55 @@ public class ExamServiceImpl implements ExamService {
         attempt.setExam(exam);
         attempt.setStudent(student);
         attempt.setSubmittedAt(LocalDateTime.now());
+        attempt.setMinimumGrade(exam.getMinimumGrade());
 
-        double earned = 0;
         for (ExamQuestion question : exam.getQuestions()) {
             ExamAnswer answer = new ExamAnswer();
             answer.setAttempt(attempt);
             answer.setQuestion(question);
-            selectOptions(answer, answers.getOrDefault(question.getQuestionId(), List.of()));
-            answer.setPoints(graderFor(question).grade(question, answer));
-            earned += answer.getPoints();
+            fillIn(answer, question, answers.getOrDefault(question.getQuestionId(), List.of()));
+            OptionalDouble points = graderFor(question).grade(question, answer);
+            answer.setPoints(points.isPresent() ? points.getAsDouble() : null);
             attempt.getAnswers().add(answer);
         }
 
-        // rounded first, so the score a student sees is the one that is compared
-        double score = Math.round(earned / exam.getTotalPoints() * 10000) / 100.0;
-        attempt.setScore(score);
-        attempt.setPassed(score >= exam.getMinimumGrade());
+        settle(attempt);
         return attemptRepository.save(attempt);
     }
 
-    private static void selectOptions(ExamAnswer answer, List<Long> optionIds) {
-        for (Long optionId : optionIds) {
-            // only this question's own options, never an id from another question
-            QuestionOption option = answer.getQuestion() instanceof ChoiceQuestion choice
-                    ? choice.getOptions().stream()
-                            .filter(o -> o.getOptionId().equals(optionId)).findFirst().orElse(null)
-                    : null;
-            if (option == null) {
-                throw new IllegalArgumentException(BAD_ANSWER);
-            }
-            answer.getSelectedOptions().add(option);
+    /** Sets the score and the result once every answer has points. */
+    private static void settle(ExamAttempt attempt) {
+        if (attempt.getAnswers().stream().map(ExamAnswer::getPoints).anyMatch(Objects::isNull)) {
+            return;
         }
+        double earned = attempt.getAnswers().stream().mapToDouble(ExamAnswer::getPoints).sum();
+        // rounded first, so the score a student sees is the one that is compared
+        double score = Math.round(earned / attempt.getExam().getTotalPoints() * 10000) / 100.0;
+        attempt.setScore(score);
+        attempt.setPassed(score >= attempt.getMinimumGrade());
+    }
+
+    private static void fillIn(ExamAnswer answer, ExamQuestion question, List<String> values) {
+        if (question instanceof ChoiceQuestion choice) {
+            for (String value : values) {
+                // only this question's own options, never an id from another question
+                answer.getSelectedOptions().add(choice.getOptions().stream()
+                        .filter(o -> o.getOptionId().toString().equals(value))
+                        .findFirst()
+                        .orElseThrow(() -> new IllegalArgumentException(BAD_ANSWER)));
+            }
+            return;
+        }
+        if (values.size() > 1) {
+            throw new IllegalArgumentException(BAD_ANSWER);
+        }
+        // browsers send line breaks as two characters but count them as one
+        String text = values.isEmpty() ? "" : values.get(0).replace("\r\n", "\n").trim();
+        if (text.length() > ExamAnswer.MAX_TEXT_LENGTH) {
+            throw new IllegalArgumentException(
+                    "An answer can have at most " + ExamAnswer.MAX_TEXT_LENGTH + " characters.");
+        }
+        answer.setText(text.isEmpty() ? null : text);
     }
 
     private QuestionGrader graderFor(ExamQuestion question) {

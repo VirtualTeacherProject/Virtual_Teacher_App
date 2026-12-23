@@ -215,6 +215,16 @@ class PostgresMigrationTest {
         answer.setQuestion(question);
         answer.getSelectedOptions().add(question.getOptions().get(0));
         attempt.getAnswers().add(answer);
+        // SCRUM-18 (V15): an open answer that waits for grading, so no points and no score
+        com.MarianFinweFeanor.Virtual_Teacher.Model.OpenQuestion openQuestion = new com.MarianFinweFeanor.Virtual_Teacher.Model.OpenQuestion();
+        openQuestion.setExam(exam);
+        openQuestion.setText("Why?");
+        em.persist(openQuestion);
+        com.MarianFinweFeanor.Virtual_Teacher.Model.ExamAnswer openAnswer = new com.MarianFinweFeanor.Virtual_Teacher.Model.ExamAnswer();
+        openAnswer.setAttempt(attempt);
+        openAnswer.setQuestion(openQuestion);
+        openAnswer.setText("Because.");
+        attempt.getAnswers().add(openAnswer);
         em.persist(attempt);
 
         com.MarianFinweFeanor.Virtual_Teacher.Model.Referral referral =
