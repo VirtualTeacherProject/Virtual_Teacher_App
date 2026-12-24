@@ -20,6 +20,7 @@ import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.EnrollmentServic
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.ExamService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.UserService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.UserServiceImpl;
+import com.MarianFinweFeanor.Virtual_Teacher.exceptions.EntityDuplicateException;
 import com.MarianFinweFeanor.Virtual_Teacher.exceptions.EntityNotFoundException;
 import jakarta.validation.Valid;
 import org.springframework.http.ContentDisposition;
@@ -404,6 +405,8 @@ public class EnrollmentMvcController {
             try {
                 enrollmentService.enroll(email, id);
                 ra.addFlashAttribute("msg", "Enrolled successfully!");
+            } catch (EntityDuplicateException ex) {   // audit issue 22: a double click, the other request won
+                ra.addFlashAttribute("msg", ex.getMessage());
             } catch (IllegalStateException ex) {   // SCRUM-48, SCRUM-16: prerequisites or exam missing
                 ra.addFlashAttribute("error", ex.getMessage());
             }

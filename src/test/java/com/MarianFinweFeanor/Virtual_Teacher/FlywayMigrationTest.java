@@ -18,6 +18,7 @@ import java.util.Properties;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * SCRUM-50: the Flyway migrations on their own, without Spring, against in-memory H2.
@@ -166,6 +167,45 @@ class FlywayMigrationTest {
 
         assertThat(jdbc.queryForObject("select minimum_grade from exam_attempts", Double.class)).isEqualTo(70.0);
         assertThat(jdbc.queryForObject("select score from exam_attempts", Double.class)).isEqualTo(80.0);
+    }
+
+    @Test
+    void v18_shouldKeepTheMostCompleteOfDuplicateEnrolments_andThenRefuseNewOnes() {   // audit issue 22
+        flyway("17").migrate();
+        for (String name : List.of("anna", "boris")) {
+            jdbc.update("insert into users (email, password, first_name, last_name, role, status, teacher_approved) "
+                    + "values (?, 'x', 'A', 'A', 'STUDENT', 'ACTIVE', false)", name);
+        }
+        for (String title : List.of("Reviewed", "Completed", "Graded", "Grouped", "Same")) {
+            jdbc.update("insert into courses (title, topic, status, teacher_id) values "
+                    + "(?, 'T', 'PUBLISHED', (select min(user_id) from users))", title);
+            jdbc.update("insert into course_groups (course_id, group_name) "
+                    + "select course_id, 'G' from courses where title = ?", title);
+        }
+        String enrol = "insert into enrollments (student_id, course_id, completion_status, enrolled_at, "
+                + "rating, average_grade, group_id) select u.user_id, c.course_id, ?, current_timestamp, ?, ?, "
+                + "case when ? then g.group_id end from users u, courses c join course_groups g "
+                + "on g.course_id = c.course_id where u.email = ? and c.title = ?";
+        jdbc.update(enrol, "COMPLETED", null, 80.0, true, "anna", "Reviewed");
+        jdbc.update(enrol, "COMPLETED", 5, 80.0, false, "anna", "Reviewed");       // 2 stays
+        jdbc.update(enrol, "IN_PROGRESS", null, 90.0, true, "anna", "Completed");
+        jdbc.update(enrol, "COMPLETED", null, null, false, "anna", "Completed");   // 4 stays
+        jdbc.update(enrol, "IN_PROGRESS", null, null, true, "anna", "Graded");
+        jdbc.update(enrol, "IN_PROGRESS", null, 70.0, false, "anna", "Graded");    // 6 stays
+        jdbc.update(enrol, "IN_PROGRESS", null, null, false, "anna", "Grouped");
+        jdbc.update(enrol, "IN_PROGRESS", null, null, true, "anna", "Grouped");    // 8 stays
+        for (int i = 0; i < 3; i++) {
+            jdbc.update(enrol, "IN_PROGRESS", null, null, false, "anna", "Same");  // 9 stays
+        }
+        jdbc.update(enrol, "IN_PROGRESS", null, null, false, "boris", "Same");     // 12: another student
+
+        flyway().migrate();
+
+        assertThat(jdbc.queryForList("select enrollment_id from enrollments order by enrollment_id", Integer.class))
+                .containsExactly(2, 4, 6, 8, 9, 12);
+        assertThatThrownBy(() -> jdbc.update(enrol, "IN_PROGRESS", null, null, false, "boris", "Same"))
+                .isInstanceOf(org.springframework.dao.DuplicateKeyException.class)
+                .hasMessageContaining("UK_ENROLLMENTS_STUDENT_COURSE");
     }
 
     @Test

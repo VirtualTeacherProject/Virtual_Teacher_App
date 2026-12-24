@@ -1014,4 +1014,33 @@ class EnrollmentServiceImplTest {
         assertThrows(IllegalStateException.class, () -> enrollmentService.enroll("student@test.com", 10L));
         verify(enrollmentRepo, never()).save(any(Enrollment.class));
     }
+
+    // --- audit issue 22: two enrol requests at once --------------------------------
+
+    private void saveFailsWith(String databaseMessage) {
+        when(enrollmentRepo.existsByStudent_EmailAndCourse_CourseId("student@test.com", 10L)).thenReturn(false);
+        when(userRepo.findByEmail("student@test.com")).thenReturn(Optional.of(student));
+        when(courseRepo.findById(10L)).thenReturn(Optional.of(course));
+        when(enrollmentRepo.save(any(Enrollment.class)))
+                .thenThrow(new org.springframework.dao.DataIntegrityViolationException(
+                        "could not execute statement", new java.sql.SQLException(databaseMessage)));
+    }
+
+    @Test
+    void enroll_shouldReportADuplicate_andSendNoEmail_whenAnotherRequestWasFaster() {
+        saveFailsWith("Unique index or primary key violation: \"PUBLIC.UK_ENROLLMENTS_STUDENT_COURSE_INDEX_7\"");
+
+        assertThrows(com.MarianFinweFeanor.Virtual_Teacher.exceptions.EntityDuplicateException.class,
+                () -> enrollmentService.enroll("student@test.com", 10L));
+        verify(eventPublisher, never()).publishEvent(any());
+    }
+
+    @Test
+    void enroll_shouldNotCallAnotherDatabaseErrorADuplicate() {
+        saveFailsWith("Referential integrity constraint violation: FK_ENROLLMENTS_COURSE");
+
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
+                () -> enrollmentService.enroll("student@test.com", 10L));
+        verify(eventPublisher, never()).publishEvent(any());
+    }
 }

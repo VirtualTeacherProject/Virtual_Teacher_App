@@ -159,7 +159,7 @@ SCRUM-14	Teacher access should be limited to the administrative part of sessions
 SCRUM-37	A student can become an assistant teacher and edit a teacher’s course content	NOT STARTED	Single role per user (Model/UserRole), no per-course permission. Course ownership exists since SCRUM-52: an assistant would be an extra per-course permission checked in CourseAccessService.canManageCourse.
 
 ### 10. Teacher and course tools (independent)
-Open bug: a student can be enrolled twice in the same course by two simultaneous requests; see docs/backlog-audit.md, issue 22.
+Fixed bug (2026-12-24): a student could be enrolled twice in the same course by two simultaneous requests; see docs/backlog-audit.md, issue 22.
 # Ticket	Description	Status	Evidence / notes
 SCRUM-30	Courses can contain groups of enrolled students	DONE	See "Completed". Decided 2026-12-24: managed by the course's own teacher or an admin; one group per student and course; students see their own group and its members.
 SCRUM-32	Teachers show tutoring availability and available times on their profiles	NOT STARTED	No public teacher profile; ProfileMvcController edits only names, picture and status.

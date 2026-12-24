@@ -10,6 +10,12 @@ import java.util.Set;
 
 public interface EnrollmentService {
 
+    /**
+     * Does nothing when the student is already enrolled.
+     *
+     * @throws com.MarianFinweFeanor.Virtual_Teacher.exceptions.EntityDuplicateException
+     *         if another request enrolled the student at the same moment (audit issue 22)
+     */
     void enroll(String userEmail, Long courseId);
     void unenroll(String userEmail, Long courseId);
     boolean isEnrolled(String userEmail, Long courseId);

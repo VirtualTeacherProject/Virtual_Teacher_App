@@ -7,8 +7,14 @@ import org.springframework.cglib.core.Local;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "enrollments")
+@Table(name = "enrollments",
+        uniqueConstraints = @UniqueConstraint(
+                name = Enrollment.UNIQUE_STUDENT_COURSE,
+                columnNames = {"student_id", "course_id"}))
 public class Enrollment {
+
+    /** Audit issue 22: a student is enrolled in a course at most once. */
+    public static final String UNIQUE_STUDENT_COURSE = "uk_enrollments_student_course";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
