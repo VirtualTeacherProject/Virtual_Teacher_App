@@ -46,6 +46,14 @@ public class Enrollment {
     @Column(name = "completed_at")
     private LocalDateTime completedAt;
 
+    // SCRUM-30: the student's group in this course; null when they have none
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "group_id")
+    private CourseGroup courseGroup;
+
+    public CourseGroup getCourseGroup() { return courseGroup; }
+    public void setCourseGroup(CourseGroup courseGroup) { this.courseGroup = courseGroup; }
+
     public LocalDateTime getCompletedAt() { return completedAt; }
     public void setCompletedAt(LocalDateTime completedAt) { this.completedAt = completedAt; }
 

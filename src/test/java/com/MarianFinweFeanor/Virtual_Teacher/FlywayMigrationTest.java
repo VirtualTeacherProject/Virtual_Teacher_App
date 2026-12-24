@@ -29,7 +29,7 @@ class FlywayMigrationTest {
     private static final List<String> TABLES = List.of(
             "USERS", "COURSES", "LECTURES", "ENROLLMENTS",
             "ASSIGNMENTS", "LECTURE_COMMENTS", "LECTURE_NOTES", "COURSE_RESOURCES", "RESOURCE_REQUESTS",
-            "LECTURE_ATTENDANCE", "LECTURE_PROGRESS", "COURSE_PREREQUISITES", "USER_TOKENS", "REFERRALS");
+            "LECTURE_ATTENDANCE", "LECTURE_PROGRESS", "COURSE_PREREQUISITES", "USER_TOKENS", "REFERRALS", "COURSE_GROUPS");
 
     private DataSource dataSource;
     private JdbcTemplate jdbc;

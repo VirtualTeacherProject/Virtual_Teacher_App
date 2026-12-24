@@ -214,6 +214,33 @@ class SecurityRulesTest {
                 .andExpect(status().isForbidden());
     }
 
+    // --- SCRUM-30: student groups --------------------------------------------------
+
+    private static final String[] GROUP_WRITES = {"/courses/1/groups", "/courses/1/groups/members",
+            "/courses/1/groups/1/rename", "/courses/1/groups/1/delete"};
+
+    @Test
+    void studentGroups_shouldRedirectAnonymousVisitorToLogin() throws Exception {
+        // GET too: the page lists the students and must not fall under the public GET /courses/** rule
+        mockMvc.perform(get("/courses/1/groups"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/login"));
+        for (String url : GROUP_WRITES) {
+            mockMvc.perform(post(url).with(csrf()))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrlPattern("**/login"));
+        }
+    }
+
+    @Test
+    @WithMockUser(roles = "STUDENT")
+    void studentGroups_shouldBeForbidden_forStudent() throws Exception {
+        mockMvc.perform(get("/courses/1/groups")).andExpect(status().isForbidden());
+        for (String url : GROUP_WRITES) {
+            mockMvc.perform(post(url).with(csrf())).andExpect(status().isForbidden());
+        }
+    }
+
     // --- SCRUM-28: attendance tracker ----------------------------------------
 
     @Test

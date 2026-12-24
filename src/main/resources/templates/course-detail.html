@@ -160,6 +160,12 @@
                     View Enrolled Students
                 </a>
 
+                <!-- SCRUM-30 -->
+                <a th:if="${canManageCourse}" id="course-groups-link" class="btn btn-outline-secondary"
+                   th:href="@{/courses/{id}/groups(id=${course.courseId})}">
+                    Student Groups
+                </a>
+
                 <!-- SCRUM-51 part B -->
                 <a th:if="${canManageCourse}"
                    id="course-progress-link"
@@ -218,6 +224,19 @@
                     View Lectures →
                 </a>
             </div>
+        </div>
+    </div>
+
+    <!-- SCRUM-30: the student's own group; names only, no email addresses -->
+    <div class="card shadow-sm mt-3" id="own-group" th:if="${!#lists.isEmpty(ownGroupMembers)}">
+        <div class="card-body">
+            <h2 class="h6 mb-2">Your group: <span th:text="${enrollment.courseGroup.name}">Group A</span></h2>
+            <ul class="mb-0">
+                <li th:each="member : ${ownGroupMembers}">
+                    <span th:text="${member.firstName + ' ' + member.lastName}">Anna A</span>
+                    <span class="text-muted" th:if="${member.email == currentUserData['email']}">(you)</span>
+                </li>
+            </ul>
         </div>
     </div>
 

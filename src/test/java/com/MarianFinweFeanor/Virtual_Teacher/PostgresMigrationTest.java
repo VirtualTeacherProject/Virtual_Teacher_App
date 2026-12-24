@@ -241,9 +241,18 @@ class PostgresMigrationTest {
         referral.setJoinedUser(teacher);
         em.persist(referral);
 
+        // SCRUM-30 (V17)
+        com.MarianFinweFeanor.Virtual_Teacher.Model.CourseGroup group = new com.MarianFinweFeanor.Virtual_Teacher.Model.CourseGroup();
+        group.setCourse(course);
+        group.setName("Group A");
+        em.persist(group);
+        enrollment.setCourseGroup(group);
+
         em.flush();
         em.clear();
 
+        assertThat(em.find(Enrollment.class, enrollment.getEnrollmentId()).getCourseGroup().getName())
+                .isEqualTo("Group A");
         assertThat(em.find(LectureComment.class, comment.getCommentId()).getComment())
                 .isEqualTo("A comment");
         assertThat(em.find(LectureNote.class, note.getNoteId()).getContent()).isEqualTo("A note");

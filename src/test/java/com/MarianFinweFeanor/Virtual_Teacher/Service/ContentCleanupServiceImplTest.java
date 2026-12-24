@@ -70,6 +70,12 @@ class ContentCleanupServiceImplTest {
     @Mock
     private com.MarianFinweFeanor.Virtual_Teacher.Repositories.ExamAttemptRepository examAttemptRepository;   // SCRUM-16
 
+    @Mock
+    private com.MarianFinweFeanor.Virtual_Teacher.Repositories.CourseGroupRepository courseGroupRepository;   // SCRUM-30
+
+    @Mock
+    private com.MarianFinweFeanor.Virtual_Teacher.Repositories.EnrollmentRepository enrollmentRepository;   // SCRUM-30
+
     @TempDir
     Path uploadDir;
 
@@ -84,7 +90,8 @@ class ContentCleanupServiceImplTest {
                 assignmentRepository, lectureCommentRepository, lectureNoteRepository,
                 courseResourceRepository, resourceRequestRepository, lectureAttendanceRepository,
                 lectureProgressRepository, coursePrerequisiteRepository, userTokenRepository,
-                referralRepository, examRepository, examAttemptRepository, uploadDir.toString());
+                referralRepository, examRepository, examAttemptRepository,
+                courseGroupRepository, enrollmentRepository, uploadDir.toString());
     }
 
     private Assignment submission(Path file) {
@@ -122,6 +129,18 @@ class ContentCleanupServiceImplTest {
         verifyNoInteractions(courseResourceRepository);   // resources belong to the course
         verifyNoInteractions(resourceRequestRepository);  // so do the requests
         assertFalse(Files.exists(file));
+    }
+
+    @Test
+    void deleteCourseContent_shouldEmptyTheGroupsBeforeDeletingThem() {   // SCRUM-30
+        var groups = List.of(new com.MarianFinweFeanor.Virtual_Teacher.Model.CourseGroup());
+        when(courseGroupRepository.findByCourse_CourseIdOrderByNameAsc(10L)).thenReturn(groups);
+
+        cleanupService.deleteCourseContent(10L);
+
+        var order = inOrder(enrollmentRepository, courseGroupRepository);
+        order.verify(enrollmentRepository).clearGroupsInCourse(10L);
+        order.verify(courseGroupRepository).deleteAll(groups);
     }
 
     @Test

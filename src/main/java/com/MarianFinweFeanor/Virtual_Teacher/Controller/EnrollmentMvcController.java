@@ -10,6 +10,7 @@ import com.MarianFinweFeanor.Virtual_Teacher.Model.StudentAttendanceEntry;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.AttendanceService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CertificateService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CourseAccessService;
+import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CourseGroupService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CoursePrerequisiteService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CourseResourceService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CourseService;
@@ -57,6 +58,7 @@ public class EnrollmentMvcController {
     private final CoursePrerequisiteService prerequisiteService; // SCRUM-48
     private final CertificateService certificateService;         // SCRUM-47
     private final ExamService examService;                       // SCRUM-16
+    private final CourseGroupService courseGroupService;         // SCRUM-30
 
     public EnrollmentMvcController(UserService userService,
                                    CourseService courseService,
@@ -68,7 +70,8 @@ public class EnrollmentMvcController {
                                    AttendanceService attendanceService,
                                    CoursePrerequisiteService prerequisiteService,
                                    CertificateService certificateService,
-                                   ExamService examService) {
+                                   ExamService examService,
+                                   CourseGroupService courseGroupService) {
         this.userService = userService;
         this.courseService = courseService;
         this.enrollmentService = enrollmentService;
@@ -80,6 +83,7 @@ public class EnrollmentMvcController {
         this.prerequisiteService = prerequisiteService;
         this.certificateService = certificateService;
         this.examService = examService;
+        this.courseGroupService = courseGroupService;
     }
 
     // --- List Courses (public) ----------------------------------------------
@@ -331,6 +335,9 @@ public class EnrollmentMvcController {
                 ownAttendance.stream().filter(StudentAttendanceEntry::isPresent).count());
         model.addAttribute("ownAbsentCount",
                 ownAttendance.stream().filter(StudentAttendanceEntry::isAbsent).count());
+
+        // SCRUM-30: an enrolled student sees their own group and who is in it
+        model.addAttribute("ownGroupMembers", courseGroupService.getGroupMembers(enrollment));
 
         // SCRUM-48: prerequisites; the required ones still to complete block enrolling
         var prerequisites = prerequisiteService.getPrerequisites(id);

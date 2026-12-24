@@ -47,6 +47,7 @@ class ExamMvcTest {
     @Autowired private MockMvc mockMvc;
 
     @MockBean private ExamService examService;
+    @MockBean private com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CourseGroupService courseGroupService;   // SCRUM-30
     @MockBean private UserService userService;
     @MockBean private CourseService courseService;
     @MockBean private EnrollmentRepository enrollmentRepository;

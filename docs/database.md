@@ -1,6 +1,6 @@
 # Database diagrams
 
-The tables and their relationships, as built by the migrations in `src/main/resources/db/migration` (up to `V16`).
+The tables and their relationships, as built by the migrations in `src/main/resources/db/migration` (up to `V17`).
 GitHub shows the diagrams as pictures; in IntelliJ IDEA they need the Mermaid plugin.
 
 **How to read them.** A line goes from the table that is pointed at to the table with the foreign key, and is labelled with that foreign key column. `||--o{` means one to many, `||--o|` one to at most one, and `|o--o{` one to many where the foreign key may be empty. Tables without columns in a diagram are described in another section.
@@ -13,10 +13,12 @@ GitHub shows the diagrams as pictures; in IntelliJ IDEA they need the Mermaid pl
 erDiagram
     lectures ||--o{ assignments : "lecture_id"
     users ||--o{ assignments : "student_id"
+    courses ||--o{ course_groups : "course_id"
     courses ||--o{ course_prerequisites : "course_id"
     courses ||--o{ course_prerequisites : "required_course_id"
     courses ||--o{ course_resources : "course_id"
     users ||--o{ courses : "teacher_id"
+    course_groups |o--o{ enrollments : "group_id"
     courses ||--o{ enrollments : "course_id"
     users ||--o{ enrollments : "student_id"
     exam_answers ||--o{ exam_answer_options : "answer_id"
@@ -97,12 +99,14 @@ erDiagram
     }
 ```
 
-## Enrolments and resource requests
+## Enrolments, groups and resource requests
 
-An enrolment also holds the student's completion status, average grade and review. A resource request can be assigned to another student (`assignee_id`), who answers it.
+An enrolment also holds the student's completion status, average grade, review and group: a student has at most one group per course (`group_id`). A resource request can be assigned to another student (`assignee_id`), who answers it.
 
 ```mermaid
 erDiagram
+    courses ||--o{ course_groups : "course_id"
+    course_groups |o--o{ enrollments : "group_id"
     courses ||--o{ enrollments : "course_id"
     users ||--o{ enrollments : "student_id"
     users |o--o{ resource_requests : "assignee_id"
@@ -119,6 +123,12 @@ erDiagram
         varchar review_text "optional"
         timestamp rated_at "optional"
         timestamp completed_at "optional"
+        bigint group_id FK "optional"
+    }
+    course_groups {
+        bigint group_id PK
+        bigint course_id FK
+        varchar group_name "unique in the course"
     }
     resource_requests {
         bigint request_id PK
@@ -295,5 +305,6 @@ erDiagram
 ## Rules the database does not enforce
 
 - A student is enrolled in a course at most once: checked in `EnrollmentServiceImpl.enroll`, there is no unique constraint.
+- An enrolment's group belongs to the same course: checked in `CourseGroupServiceImpl.assignGroups`.
 - Only `users.role` and `enrollments.completion_status` have a check constraint. Other fixed values, such as `courses.status` and `question_type`, are checked by the application.
 - Nothing is deleted by cascade in the database; `ContentCleanupServiceImpl` and JPA remove dependent rows (SCRUM-15).

@@ -7,7 +7,9 @@ import com.MarianFinweFeanor.Virtual_Teacher.Repositories.CoursePrerequisiteRepo
 import com.MarianFinweFeanor.Virtual_Teacher.Repositories.UserTokenRepository;
 import com.MarianFinweFeanor.Virtual_Teacher.Repositories.ReferralRepository;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.Referral;
+import com.MarianFinweFeanor.Virtual_Teacher.Repositories.CourseGroupRepository;
 import com.MarianFinweFeanor.Virtual_Teacher.Repositories.CourseResourceRepository;
+import com.MarianFinweFeanor.Virtual_Teacher.Repositories.EnrollmentRepository;
 import com.MarianFinweFeanor.Virtual_Teacher.Repositories.ExamAttemptRepository;
 import com.MarianFinweFeanor.Virtual_Teacher.Repositories.ExamRepository;
 import com.MarianFinweFeanor.Virtual_Teacher.Repositories.LectureAttendanceRepository;
@@ -50,6 +52,8 @@ public class ContentCleanupServiceImpl implements ContentCleanupService {
     private final ReferralRepository referralRepository;                    // SCRUM-44
     private final ExamRepository examRepository;                            // SCRUM-16
     private final ExamAttemptRepository examAttemptRepository;              // SCRUM-16
+    private final CourseGroupRepository courseGroupRepository;              // SCRUM-30
+    private final EnrollmentRepository enrollmentRepository;                // SCRUM-30
     private final Path uploadDir;
 
     @Autowired
@@ -65,6 +69,8 @@ public class ContentCleanupServiceImpl implements ContentCleanupService {
                                      ReferralRepository referralRepository,
                                      ExamRepository examRepository,
                                      ExamAttemptRepository examAttemptRepository,
+                                     CourseGroupRepository courseGroupRepository,
+                                     EnrollmentRepository enrollmentRepository,
                                      @Value("${app.upload.dir}") String uploadDir) {
         this.assignmentRepository = assignmentRepository;
         this.lectureCommentRepository = lectureCommentRepository;
@@ -78,6 +84,8 @@ public class ContentCleanupServiceImpl implements ContentCleanupService {
         this.referralRepository = referralRepository;
         this.examRepository = examRepository;
         this.examAttemptRepository = examAttemptRepository;
+        this.courseGroupRepository = courseGroupRepository;
+        this.enrollmentRepository = enrollmentRepository;
         this.uploadDir = Paths.get(uploadDir).toAbsolutePath().normalize();
     }
 
@@ -117,6 +125,9 @@ public class ContentCleanupServiceImpl implements ContentCleanupService {
         // SCRUM-16: attempts first, they refer to the exam and its questions
         examAttemptRepository.deleteAll(examAttemptRepository.findByExam_Course_CourseId(courseId));
         examRepository.findByCourse_CourseId(courseId).ifPresent(examRepository::delete);
+        // SCRUM-30: the enrolments go later, with the course, so they let go of their groups first
+        enrollmentRepository.clearGroupsInCourse(courseId);
+        courseGroupRepository.deleteAll(courseGroupRepository.findByCourse_CourseIdOrderByNameAsc(courseId));
     }
 
     @Override

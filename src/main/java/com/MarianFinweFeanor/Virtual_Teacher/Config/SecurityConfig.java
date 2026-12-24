@@ -119,6 +119,13 @@ public class SecurityConfig {
                         .requestMatchers(new AntPathRequestMatcher("/courses/*/exam/**"))
                         .authenticated()
 
+                        // 1g) Student groups (SCRUM-30): teachers/admins only, including GET.
+                        //     Must stay above the public GET /courses/** rule below.
+                        .requestMatchers(
+                                new AntPathRequestMatcher("/courses/*/groups"),
+                                new AntPathRequestMatcher("/courses/*/groups/**")
+                        ).hasAnyRole("TEACHER", "ADMIN")
+
                         // 2) Public: browse courses & lectures (GET only)
                         .requestMatchers(
                                 new AntPathRequestMatcher("/courses", "GET"),

@@ -255,6 +255,47 @@ class DeletionPolicyIntegrationTest {
                 .satisfies(a -> assertThat(a.getStudent().getEmail()).isEqualTo("dora@test.com"));
     }
 
+    // SCRUM-30: enrolments point to the groups of their course
+    @Autowired private com.MarianFinweFeanor.Virtual_Teacher.Repositories.CourseGroupRepository groupRepository;
+
+    private void group(Course of, User... members) {
+        var group = new com.MarianFinweFeanor.Virtual_Teacher.Model.CourseGroup();
+        group.setCourse(em.find(Course.class, of.getCourseId()));
+        group.setName("Group A");
+        em.persist(group);
+        for (User member : members) {
+            enrollmentRepository.findByStudent_UserIdAndCourse_CourseId(member.getUserId(), of.getCourseId())
+                    .orElseThrow().setCourseGroup(group);
+        }
+        flushAndClear();
+    }
+
+    @Test
+    void deletingACourse_shouldRemoveItsGroups_only() {
+        group(course, anna, boris);
+        group(otherCourse, anna);
+
+        courseService.deleteCourse(course.getCourseId());
+        flushAndClear();
+
+        assertThat(courseRepository.findById(course.getCourseId())).isEmpty();
+        assertThat(groupRepository.count()).isEqualTo(1);
+        assertThat(enrollmentRepository.findAll()).singleElement()
+                .satisfies(e -> assertThat(e.getCourseGroup()).isNotNull());
+    }
+
+    @Test
+    void deletingAStudent_shouldKeepTheirGroup() {
+        group(course, anna, boris);
+
+        userService.deleteUserById(anna.getUserId());
+        flushAndClear();
+
+        assertThat(groupRepository.findAll()).singleElement().satisfies(g ->
+                assertThat(enrollmentRepository.findStudentsByGroupId(g.getGroupId()))
+                        .extracting(User::getEmail).containsExactly("boris@test.com"));
+    }
+
     // --- deleting a lecture --------------------------------------------------
 
     @Test

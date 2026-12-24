@@ -4,6 +4,7 @@ import com.MarianFinweFeanor.Virtual_Teacher.Model.Course;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.Enrollment;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.User;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -56,6 +57,21 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
     List<User> findStudentsByCourseIdEnrolledBy(@Param("courseId") Long courseId,
                                                 @Param("time") LocalDateTime time);
 
+    // SCRUM-30: student groups
+    @Query("select e from Enrollment e join fetch e.student s left join fetch e.courseGroup "
+            + "where e.course.courseId = :courseId order by s.firstName, s.lastName, e.enrollmentId")
+    List<Enrollment> findWithGroupByCourseId(@Param("courseId") Long courseId);
+
+    @Query("select s from Enrollment e join e.student s "
+            + "where e.courseGroup.groupId = :groupId order by s.firstName, s.lastName, s.userId")
+    List<User> findStudentsByGroupId(@Param("groupId") Long groupId);
+
+    List<Enrollment> findByCourseGroup_GroupId(Long groupId);
+
+    // A bulk update: it runs at once, so the groups can be deleted before the enrolments
+    @Modifying(flushAutomatically = true)
+    @Query("update Enrollment e set e.courseGroup = null where e.course.courseId = :courseId")
+    void clearGroupsInCourse(@Param("courseId") Long courseId);
 
 
 }
