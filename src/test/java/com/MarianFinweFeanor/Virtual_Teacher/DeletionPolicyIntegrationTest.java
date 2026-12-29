@@ -91,6 +91,8 @@ class DeletionPolicyIntegrationTest {
     @Autowired private com.MarianFinweFeanor.Virtual_Teacher.Repositories.ReferralRepository referralRepository;     // SCRUM-44
     @Autowired private com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.EmailVerificationService emailVerificationService;
 
+    @Autowired private com.MarianFinweFeanor.Virtual_Teacher.Repositories.TutoringSlotRepository tutoringSlotRepository;   // SCRUM-32
+
     @MockBean private PasswordEncoder passwordEncoder;
 
     private User teacher;
@@ -471,6 +473,29 @@ class DeletionPolicyIntegrationTest {
         assertThat(enrollmentRepository.count()).isEqualTo(3);
         assertThat(assignmentRepository.count()).isEqualTo(3);
         assertThat(commentRepository.count()).isEqualTo(2);
+    }
+
+    // SCRUM-32
+    @Test
+    void deletingATeacher_shouldRemoveTheirTutoringTimes_only() {
+        User other = user("other@test.com", UserRole.TEACHER);
+        User leaving = user("leaving@test.com", UserRole.TEACHER);
+        for (User owner : new User[]{other, leaving}) {
+            var slot = new com.MarianFinweFeanor.Virtual_Teacher.Model.TutoringSlot();
+            slot.setTeacher(owner);
+            slot.setDayOfWeek(java.time.DayOfWeek.MONDAY);
+            slot.setStartTime(java.time.LocalTime.of(10, 0));
+            slot.setEndTime(java.time.LocalTime.of(11, 0));
+            em.persist(slot);
+        }
+        flushAndClear();
+
+        userService.deleteUserById(leaving.getUserId());
+        flushAndClear();
+
+        assertThat(userRepository.findById(leaving.getUserId())).isEmpty();
+        assertThat(tutoringSlotRepository.findAll()).singleElement()
+                .satisfies(s -> assertThat(s.getTeacher().getEmail()).isEqualTo("other@test.com"));
     }
 
     // --- fixture helpers -----------------------------------------------------

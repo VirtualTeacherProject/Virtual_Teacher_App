@@ -17,6 +17,7 @@ import com.MarianFinweFeanor.Virtual_Teacher.Repositories.LectureCommentReposito
 import com.MarianFinweFeanor.Virtual_Teacher.Repositories.LectureNoteRepository;
 import com.MarianFinweFeanor.Virtual_Teacher.Repositories.LectureProgressRepository;
 import com.MarianFinweFeanor.Virtual_Teacher.Repositories.ResourceRequestRepository;
+import com.MarianFinweFeanor.Virtual_Teacher.Repositories.TutoringSlotRepository;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.ContentCleanupService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -54,6 +55,7 @@ public class ContentCleanupServiceImpl implements ContentCleanupService {
     private final ExamAttemptRepository examAttemptRepository;              // SCRUM-16
     private final CourseGroupRepository courseGroupRepository;              // SCRUM-30
     private final EnrollmentRepository enrollmentRepository;                // SCRUM-30
+    private final TutoringSlotRepository tutoringSlotRepository;            // SCRUM-32
     private final Path uploadDir;
 
     @Autowired
@@ -71,6 +73,7 @@ public class ContentCleanupServiceImpl implements ContentCleanupService {
                                      ExamAttemptRepository examAttemptRepository,
                                      CourseGroupRepository courseGroupRepository,
                                      EnrollmentRepository enrollmentRepository,
+                                     TutoringSlotRepository tutoringSlotRepository,
                                      @Value("${app.upload.dir}") String uploadDir) {
         this.assignmentRepository = assignmentRepository;
         this.lectureCommentRepository = lectureCommentRepository;
@@ -86,6 +89,7 @@ public class ContentCleanupServiceImpl implements ContentCleanupService {
         this.examAttemptRepository = examAttemptRepository;
         this.courseGroupRepository = courseGroupRepository;
         this.enrollmentRepository = enrollmentRepository;
+        this.tutoringSlotRepository = tutoringSlotRepository;
         this.uploadDir = Paths.get(uploadDir).toAbsolutePath().normalize();
     }
 
@@ -147,6 +151,8 @@ public class ContentCleanupServiceImpl implements ContentCleanupService {
         examAttemptRepository.deleteAll(examAttemptRepository.findByStudent_UserId(userId));
         // SCRUM-43: the user's email tokens
         userTokenRepository.deleteAll(userTokenRepository.findByUser_UserId(userId));
+        // SCRUM-32: a teacher's tutoring times
+        tutoringSlotRepository.deleteAll(tutoringSlotRepository.findByTeacher_UserId(userId));
         // SCRUM-44: the invitations the user sent go; an invitation the user joined
         // through belongs to its inviter and stays (still shown as joined)
         referralRepository.deleteAll(referralRepository.findByInviter_UserId(userId));

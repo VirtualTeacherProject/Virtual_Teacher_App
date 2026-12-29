@@ -76,6 +76,9 @@ class ContentCleanupServiceImplTest {
     @Mock
     private com.MarianFinweFeanor.Virtual_Teacher.Repositories.EnrollmentRepository enrollmentRepository;   // SCRUM-30
 
+    @Mock
+    private com.MarianFinweFeanor.Virtual_Teacher.Repositories.TutoringSlotRepository tutoringSlotRepository;   // SCRUM-32
+
     @TempDir
     Path uploadDir;
 
@@ -91,7 +94,7 @@ class ContentCleanupServiceImplTest {
                 courseResourceRepository, resourceRequestRepository, lectureAttendanceRepository,
                 lectureProgressRepository, coursePrerequisiteRepository, userTokenRepository,
                 referralRepository, examRepository, examAttemptRepository,
-                courseGroupRepository, enrollmentRepository, uploadDir.toString());
+                courseGroupRepository, enrollmentRepository, tutoringSlotRepository, uploadDir.toString());
     }
 
     private Assignment submission(Path file) {
@@ -203,8 +206,12 @@ class ContentCleanupServiceImplTest {
                 List.of(new com.MarianFinweFeanor.Virtual_Teacher.Model.UserToken());
         when(userTokenRepository.findByUser_UserId(1L)).thenReturn(tokens);
 
+        var slots = List.of(new com.MarianFinweFeanor.Virtual_Teacher.Model.TutoringSlot());
+        when(tutoringSlotRepository.findByTeacher_UserId(1L)).thenReturn(slots);
+
         cleanupService.deleteUserContent(1L);
 
+        verify(tutoringSlotRepository).deleteAll(slots);            // SCRUM-32
         verify(assignmentRepository).deleteAll(submissions);
         verify(lectureCommentRepository).deleteAll(comments);
         verify(lectureNoteRepository).deleteAll(notes);

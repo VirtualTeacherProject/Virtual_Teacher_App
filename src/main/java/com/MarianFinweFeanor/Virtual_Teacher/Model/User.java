@@ -73,6 +73,11 @@ public class User {
     @Column(name = "email_verified", nullable = false)
     private boolean emailVerified = false;
 
+    /** SCRUM-32: whether the teacher's profile page shows their tutoring times. */
+    @JsonIgnore
+    @Column(name = "tutoring_enabled", nullable = false)
+    private boolean tutoringEnabled = false;
+
 
     // --- Enrollments owned by this student ---
     @OneToMany(mappedBy = "student", cascade = CascadeType.ALL,
@@ -88,6 +93,11 @@ public class User {
         return enrollments.stream()
                 .map(Enrollment::getCourse)   // requires Enrollment#getCourse()
                 .collect(java.util.stream.Collectors.toSet());
+    }
+
+    /** SCRUM-32: only active, approved teachers have a page at /teachers/{id}. */
+    public boolean hasTeacherProfile() {
+        return role == UserRole.TEACHER && teacherApproved && "ACTIVE".equalsIgnoreCase(status);
     }
 
     public Long getUserId() {

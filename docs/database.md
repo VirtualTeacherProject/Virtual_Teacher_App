@@ -1,6 +1,6 @@
 # Database diagrams
 
-The tables and their relationships, as built by the migrations in `src/main/resources/db/migration` (up to `V18`).
+The tables and their relationships, as built by the migrations in `src/main/resources/db/migration` (up to `V19`).
 GitHub shows the diagrams as pictures; in IntelliJ IDEA they need the Mermaid plugin.
 
 **How to read them.** A line goes from the table that is pointed at to the table with the foreign key, and is labelled with that foreign key column. `||--o{` means one to many, `||--o|` one to at most one, and `|o--o{` one to many where the foreign key may be empty. Tables without columns in a diagram are described in another section.
@@ -44,6 +44,7 @@ erDiagram
     users |o--o{ resource_requests : "assignee_id"
     courses ||--o{ resource_requests : "course_id"
     users ||--o{ resource_requests : "student_id"
+    users ||--o{ tutoring_slots : "teacher_id"
     users ||--o{ user_tokens : "user_id"
 ```
 
@@ -261,12 +262,13 @@ erDiagram
 
 ## Accounts
 
-Everyone is a row in `users`. `user_tokens` holds one-time links sent by email. A referral belongs to the user who sent it; `joined_user_id` is filled in when the friend registers.
+Everyone is a row in `users`. `user_tokens` holds one-time links sent by email. A referral belongs to the user who sent it; `joined_user_id` is filled in when the friend registers. `tutoring_slots` holds a teacher's weekly tutoring times; other users see them only while `tutoring_enabled` is true.
 
 ```mermaid
 erDiagram
     users ||--o{ referrals : "inviter_id"
     users |o--o{ referrals : "joined_user_id"
+    users ||--o{ tutoring_slots : "teacher_id"
     users ||--o{ user_tokens : "user_id"
     users {
         bigint user_id PK
@@ -279,6 +281,14 @@ erDiagram
         varchar status "ACTIVE or PASSIVE"
         boolean teacher_approved
         boolean email_verified
+        boolean tutoring_enabled
+    }
+    tutoring_slots {
+        bigint slot_id PK
+        bigint teacher_id FK
+        varchar day_of_week "MONDAY to SUNDAY"
+        time start_time "unique per teacher and day"
+        time end_time
     }
     user_tokens {
         bigint token_id PK
@@ -305,5 +315,6 @@ erDiagram
 ## Rules the database does not enforce
 
 - An enrolment's group belongs to the same course: checked in `CourseGroupServiceImpl.assignGroups`.
+- A teacher's tutoring times do not overlap, and the end is after the start: checked in `TutoringServiceImpl.addSlot`.
 - Only `users.role` and `enrollments.completion_status` have a check constraint. Other fixed values, such as `courses.status` and `question_type`, are checked by the application.
 - Nothing is deleted by cascade in the database; `ContentCleanupServiceImpl` and JPA remove dependent rows (SCRUM-15).

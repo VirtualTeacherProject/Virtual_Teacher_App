@@ -241,6 +241,34 @@ class SecurityRulesTest {
         }
     }
 
+    // --- SCRUM-32: tutoring times ---------------------------------------------------
+
+    private static final String[] TUTORING_WRITES = {"/profile/tutoring", "/profile/tutoring/slots",
+            "/profile/tutoring/slots/1/delete"};
+
+    @Test
+    void teacherPagesAndTutoringTimes_shouldRedirectAnonymousVisitorToLogin() throws Exception {
+        for (String url : new String[]{"/teachers/1", "/profile/tutoring"}) {
+            mockMvc.perform(get(url))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrlPattern("**/login"));
+        }
+        for (String url : TUTORING_WRITES) {
+            mockMvc.perform(post(url).with(csrf()))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrlPattern("**/login"));
+        }
+    }
+
+    @Test
+    @WithMockUser(roles = {"STUDENT", "ADMIN"})
+    void managingTutoringTimes_shouldBeForbidden_forAnyoneButTeachers() throws Exception {
+        mockMvc.perform(get("/profile/tutoring")).andExpect(status().isForbidden());
+        for (String url : TUTORING_WRITES) {
+            mockMvc.perform(post(url).with(csrf())).andExpect(status().isForbidden());
+        }
+    }
+
     // --- SCRUM-28: attendance tracker ----------------------------------------
 
     @Test

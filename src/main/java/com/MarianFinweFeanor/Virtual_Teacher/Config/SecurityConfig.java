@@ -171,6 +171,13 @@ public class SecurityConfig {
                                 new AntPathRequestMatcher("/students/**")
                         ).hasAnyRole("TEACHER", "ADMIN")
 
+                        // 5c) Tutoring times (SCRUM-32): a teacher manages their own. The profile page
+                        //     that shows them, /teachers/{id}, falls under "everything else needs login".
+                        .requestMatchers(
+                                new AntPathRequestMatcher("/profile/tutoring"),
+                                new AntPathRequestMatcher("/profile/tutoring/**")
+                        ).hasRole("TEACHER")
+
                         // 6) Authenticated (STUDENT/TEACHER/ADMIN): enroll & submit
                         .requestMatchers(
                                 new AntPathRequestMatcher("/courses/*/enroll", "POST"),

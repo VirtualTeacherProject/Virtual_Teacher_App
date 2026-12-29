@@ -248,11 +248,24 @@ class PostgresMigrationTest {
         em.persist(group);
         enrollment.setCourseGroup(group);
 
+        // SCRUM-32 (V19)
+        teacher.setTutoringEnabled(true);
+        com.MarianFinweFeanor.Virtual_Teacher.Model.TutoringSlot slot = new com.MarianFinweFeanor.Virtual_Teacher.Model.TutoringSlot();
+        slot.setTeacher(teacher);
+        slot.setDayOfWeek(java.time.DayOfWeek.WEDNESDAY);
+        slot.setStartTime(java.time.LocalTime.of(9, 30));
+        slot.setEndTime(java.time.LocalTime.of(23, 59));
+        em.persist(slot);
+
         em.flush();
         em.clear();
 
         assertThat(em.find(Enrollment.class, enrollment.getEnrollmentId()).getCourseGroup().getName())
                 .isEqualTo("Group A");
+        com.MarianFinweFeanor.Virtual_Teacher.Model.TutoringSlot storedSlot = em.find(com.MarianFinweFeanor.Virtual_Teacher.Model.TutoringSlot.class, slot.getSlotId());
+        assertThat(storedSlot.getStartTime()).isEqualTo(java.time.LocalTime.of(9, 30));
+        assertThat(storedSlot.getEndTime()).isEqualTo(java.time.LocalTime.of(23, 59));
+        assertThat(storedSlot.getTeacher().isTutoringEnabled()).isTrue();
         assertThat(em.find(LectureComment.class, comment.getCommentId()).getComment())
                 .isEqualTo("A comment");
         assertThat(em.find(LectureNote.class, note.getNoteId()).getContent()).isEqualTo("A note");

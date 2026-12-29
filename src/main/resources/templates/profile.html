@@ -34,6 +34,12 @@
     <button type="submit">Update Profile</button>
 </form>
 
+<!-- SCRUM-32 -->
+<p id="tutoring-link" th:if="${user.hasTeacherProfile()}">
+    <a th:href="@{/profile/tutoring}">Tutoring times</a> |
+    <a th:href="@{/teachers/{id}(id=${user.userId})}">My teacher page</a>
+</p>
+
 <p>
     <a href="/home">Back to Home</a> |
     <form th:action="@{/logout}" method="post" style="display:inline"><button type="submit" style="background:none;border:none;padding:0;font:inherit;color:#0000EE;text-decoration:underline;cursor:pointer">Logout</button></form>

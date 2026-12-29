@@ -98,8 +98,13 @@
                 <!-- SCRUM-52: who owns the course -->
                 <div class="col-md-4" id="course-teacher" th:if="${course.teacher != null}">
                     <p class="text-muted mb-1">Teacher</p>
-                    <div class="fw-medium">
-                        <span th:text="${course.teacher.firstName + ' ' + course.teacher.lastName}">Tina Teacher</span>
+                    <!-- SCRUM-32: the profile page needs a login and exists only for approved teachers -->
+                    <div class="fw-medium"
+                         th:with="linked=${currentUserData['email'] != '' and course.teacher.hasTeacherProfile()}">
+                        <a id="teacher-profile-link" th:if="${linked}" th:href="@{/teachers/{id}(id=${course.teacher.userId})}"
+                           th:text="${course.teacher.firstName + ' ' + course.teacher.lastName}">Tina Teacher</a>
+                        <span th:unless="${linked}"
+                              th:text="${course.teacher.firstName + ' ' + course.teacher.lastName}">Tina Teacher</span>
                         <span class="badge text-bg-primary ms-1"
                               th:if="${#strings.equalsIgnoreCase(course.teacher.email, currentUserData['email'])}">Your course</span>
                     </div>
