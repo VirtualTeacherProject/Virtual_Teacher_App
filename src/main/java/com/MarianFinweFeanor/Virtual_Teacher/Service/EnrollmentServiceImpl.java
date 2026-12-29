@@ -3,6 +3,7 @@ package com.MarianFinweFeanor.Virtual_Teacher.Service;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.Course;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.Enrollment;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.User;
+import com.MarianFinweFeanor.Virtual_Teacher.Model.UserRole;
 import com.MarianFinweFeanor.Virtual_Teacher.Repositories.*;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CertificateService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CoursePrerequisiteService;
@@ -91,6 +92,26 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     @Transactional(readOnly = true)
     public List<User> getStudentsInCourse(Long courseId) {
         return enrollmentRepo.findStudentsByCourseId(courseId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<Long> getAssistantIds(Long courseId) {
+        return enrollmentRepo.findByCourse_CourseId(courseId).stream()
+                .filter(Enrollment::isAssistant)
+                .map(e -> e.getStudent().getUserId())
+                .collect(Collectors.toSet());
+    }
+
+    @Override
+    public void setAssistant(Long courseId, Long studentUserId, boolean assistant) {
+        Enrollment enrollment = enrollmentRepo.findByStudent_UserIdAndCourse_CourseId(studentUserId, courseId)
+                .orElseThrow(() -> enrollmentNotFound(studentUserId, courseId));
+        if (assistant && enrollment.getStudent().getRole() != UserRole.STUDENT) {
+            throw new IllegalArgumentException("Only a student can be an assistant teacher.");
+        }
+        enrollment.setAssistant(assistant);
+        enrollmentRepo.save(enrollment);
     }
 
     @Override

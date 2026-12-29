@@ -147,6 +147,16 @@ public class SecurityConfig {
                                 new AntPathRequestMatcher("/courses/*/edit", "GET"),
                                 new AntPathRequestMatcher("/courses/*/edit", "POST"),
                                 new AntPathRequestMatcher("/courses/*/publish", "POST"),
+                                // SCRUM-48: prerequisite courses
+                                new AntPathRequestMatcher("/courses/*/prerequisites", "POST"),
+                                new AntPathRequestMatcher("/courses/*/prerequisites/**", "POST"),
+                                // SCRUM-37: who is an assistant teacher
+                                new AntPathRequestMatcher("/courses/*/students/*/assistant", "POST")
+                        ).hasAnyRole("TEACHER", "ADMIN")
+
+                        // 4b) Course content. Open to students because an assistant teacher (SCRUM-37) is
+                        //     one; CourseAccessService.ensureCanEditCourseContent refuses everyone else.
+                        .requestMatchers(
                                 new AntPathRequestMatcher("/courses/*/lectures/add-lecture", "GET"),
                                 new AntPathRequestMatcher("/courses/*/lectures/add-lecture", "POST"),
                                 new AntPathRequestMatcher("/courses/*/lectures/*/edit", "GET"),
@@ -155,11 +165,8 @@ public class SecurityConfig {
                                 new AntPathRequestMatcher("/courses/*/lectures/*/move", "POST"),
                                 // SCRUM-34: managing additional course resources
                                 new AntPathRequestMatcher("/courses/*/resources", "POST"),
-                                new AntPathRequestMatcher("/courses/*/resources/**", "POST"),
-                                // SCRUM-48: prerequisite courses
-                                new AntPathRequestMatcher("/courses/*/prerequisites", "POST"),
-                                new AntPathRequestMatcher("/courses/*/prerequisites/**", "POST")
-                        ).hasAnyRole("TEACHER", "ADMIN")
+                                new AntPathRequestMatcher("/courses/*/resources/**", "POST")
+                        ).hasAnyRole("STUDENT", "TEACHER", "ADMIN")
 
                         // 5) only teachers/admins can see list of enrolled students
                         .requestMatchers(new AntPathRequestMatcher("/courses/*/students", "GET"))

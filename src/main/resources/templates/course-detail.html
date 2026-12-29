@@ -129,6 +129,12 @@
                 </div>
             </div>
 
+            <!-- SCRUM-37 -->
+            <div class="alert alert-info py-2" id="assistant-note" th:if="${canEditContent and !canManageCourse}">
+                You are an assistant teacher in this course: you can add, edit and reorder its lectures
+                and manage its additional resources.
+            </div>
+
             <p class="text-muted mb-1">Description</p>
             <p th:text="${course.description}">Course description...</p>
 
@@ -180,7 +186,7 @@
                 </a>
 
 
-                <a th:if="${canManageCourse}"
+                <a th:if="${canEditContent}"
                    th:href="@{/courses/{id}/lectures/add-lecture(id=${course.courseId})}"
                    class="btn btn-primary">
                     + Add Lecture
@@ -388,7 +394,7 @@
                        th:text="${res.description}">Description</p>
                 </div>
 
-                <form th:if="${canManageCourse}"
+                <form th:if="${canEditContent}"
                       th:action="@{|/courses/${course.courseId}/resources/${res.resourceId}/delete|}"
                       method="post">
                     <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
@@ -522,7 +528,7 @@
                 </div>
             </div>
 
-            <form th:if="${canManageCourse}"
+            <form th:if="${canEditContent}"
                   id="add-resource-form"
                   th:action="@{|/courses/${course.courseId}/resources|}"
                   method="post" class="row gy-2 mt-3 border-top pt-3">

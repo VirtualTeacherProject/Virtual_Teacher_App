@@ -13,7 +13,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.security.Principal;
 
 /**
- * SCRUM-34: teachers and admins manage a course's additional resources.
+ * SCRUM-34: teachers and admins manage a course's additional resources, and so do the
+ * course's assistants (SCRUM-37); CourseResourceService checks who may.
  * The resources are shown on the course page (EnrollmentMvcController.courseDetail).
  */
 @Controller
@@ -27,9 +28,9 @@ public class CourseResourceMvcController {
         this.courseResourceService = courseResourceService;
     }
 
-    /** POST /courses/{courseId}/resources (TEACHER/ADMIN) */
+    /** POST /courses/{courseId}/resources (TEACHER/ADMIN, or an assistant) */
     @PostMapping
-    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('STUDENT', 'TEACHER', 'ADMIN')")
     public String addResource(@PathVariable Long courseId,
                               @RequestParam("title") String title,
                               @RequestParam("url") String url,
@@ -45,9 +46,9 @@ public class CourseResourceMvcController {
         return "redirect:/courses/" + courseId;
     }
 
-    /** POST /courses/{courseId}/resources/{resourceId}/delete (TEACHER/ADMIN) */
+    /** POST /courses/{courseId}/resources/{resourceId}/delete (TEACHER/ADMIN, or an assistant) */
     @PostMapping("/{resourceId}/delete")
-    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('STUDENT', 'TEACHER', 'ADMIN')")
     public String deleteResource(@PathVariable Long courseId,
                                  @PathVariable Long resourceId,
                                  Principal principal,

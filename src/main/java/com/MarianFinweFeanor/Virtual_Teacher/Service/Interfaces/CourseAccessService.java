@@ -21,6 +21,14 @@ public interface CourseAccessService {
      */
     boolean canManageCourse(Course course, String userEmail);
 
+    /**
+     * SCRUM-37: may add, edit and reorder this course's lectures and manage its resources:
+     * whoever can manage the course, and its assistant teachers. An assistant is a student
+     * enrolled in the course, and only while it is published. Everything else, such as
+     * grading, attendance, the exam and other students' data, stays with canManageCourse.
+     */
+    boolean canEditCourseContent(Course course, String userEmail);
+
     /** Published courses are visible to everyone; drafts only to course managers. */
     boolean canViewCourse(Course course, String userEmail);
 
@@ -35,4 +43,7 @@ public interface CourseAccessService {
 
     /** SCRUM-52: throws AccessDeniedException unless canManageCourse. */
     void ensureCanManageCourse(Course course, String userEmail);
+
+    /** SCRUM-37: throws AccessDeniedException unless canEditCourseContent. */
+    void ensureCanEditCourseContent(Course course, String userEmail);
 }

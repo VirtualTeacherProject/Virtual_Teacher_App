@@ -1043,4 +1043,50 @@ class EnrollmentServiceImplTest {
                 () -> enrollmentService.enroll("student@test.com", 10L));
         verify(eventPublisher, never()).publishEvent(any());
     }
+
+    // --- SCRUM-37: assistant teachers ----------------------------------------------
+
+    @Test
+    void setAssistant_shouldMakeAnEnrolledStudentAnAssistant_andEndIt() {
+        student.setRole(com.MarianFinweFeanor.Virtual_Teacher.Model.UserRole.STUDENT);
+        when(enrollmentRepo.findByStudent_UserIdAndCourse_CourseId(1L, 10L)).thenReturn(Optional.of(enrollment));
+
+        enrollmentService.setAssistant(10L, 1L, true);
+        assertTrue(enrollment.isAssistant());
+        enrollmentService.setAssistant(10L, 1L, false);
+        assertFalse(enrollment.isAssistant());
+        verify(enrollmentRepo, times(2)).save(enrollment);
+    }
+
+    @Test
+    void setAssistant_shouldRefuseSomeoneWhoIsNotAStudent_butAllowEndingIt() {
+        student.setRole(com.MarianFinweFeanor.Virtual_Teacher.Model.UserRole.TEACHER);
+        enrollment.setAssistant(true);   // from before they became a teacher
+        when(enrollmentRepo.findByStudent_UserIdAndCourse_CourseId(1L, 10L)).thenReturn(Optional.of(enrollment));
+
+        assertThrows(IllegalArgumentException.class, () -> enrollmentService.setAssistant(10L, 1L, true));
+        verify(enrollmentRepo, never()).save(any(Enrollment.class));
+
+        enrollmentService.setAssistant(10L, 1L, false);
+        assertFalse(enrollment.isAssistant());
+    }
+
+    @Test
+    void setAssistant_shouldNotFindSomeoneWhoIsNotEnrolled() {
+        when(enrollmentRepo.findByStudent_UserIdAndCourse_CourseId(2L, 10L)).thenReturn(Optional.empty());
+        assertThrows(com.MarianFinweFeanor.Virtual_Teacher.exceptions.EntityNotFoundException.class,
+                () -> enrollmentService.setAssistant(10L, 2L, true));
+    }
+
+    @Test
+    void getAssistantIds_shouldReturnOnlyAssistants() {
+        User other = new User();
+        other.setUserId(2L);
+        Enrollment assistant = new Enrollment();
+        assistant.setStudent(other);
+        assistant.setAssistant(true);
+        when(enrollmentRepo.findByCourse_CourseId(10L)).thenReturn(java.util.List.of(enrollment, assistant));
+
+        assertEquals(java.util.Set.of(2L), enrollmentService.getAssistantIds(10L));
+    }
 }

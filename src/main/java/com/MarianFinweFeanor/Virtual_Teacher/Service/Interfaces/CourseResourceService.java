@@ -8,7 +8,8 @@ import java.util.List;
  * SCRUM-34: additional course resources (links).
  *
  * Reading needs access to the course content (enrolled in a published course,
- * approved teacher, or admin). Adding and deleting is for approved teachers and admins.
+ * approved teacher, or admin). Adding and deleting is for the course's own teacher, its
+ * assistants (SCRUM-37) and admins: CourseAccessService.canEditCourseContent.
  */
 public interface CourseResourceService {
 

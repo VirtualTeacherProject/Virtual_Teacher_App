@@ -293,4 +293,64 @@ class CourseAccessServiceImplTest {
         assertThrows(org.springframework.security.access.AccessDeniedException.class,
                 () -> courseAccessService.ensureCanManageCourse(null, EMAIL));
     }
+
+    // --- SCRUM-37: canEditCourseContent ---------------------------------------------
+
+    private void givenEnrolment(UserRole role, boolean assistant) {
+        givenUser(role, role == UserRole.TEACHER);
+        var enrollment = new com.MarianFinweFeanor.Virtual_Teacher.Model.Enrollment();
+        enrollment.setStudent(userRepository.findByEmail(EMAIL).orElseThrow());
+        enrollment.setAssistant(assistant);
+        lenient().when(enrollmentRepository.findByStudent_EmailAndCourse_CourseId(EMAIL, COURSE_ID))
+                .thenReturn(Optional.of(enrollment));
+    }
+
+    @Test
+    void canEditCourseContent_shouldBeTrue_forAnAssistant_whoStillCannotManageTheCourse() {
+        givenEnrolment(UserRole.STUDENT, true);
+        ownedBy(published, "other@test.com");
+
+        assertTrue(courseAccessService.canEditCourseContent(published, EMAIL));
+        assertDoesNotThrow(() -> courseAccessService.ensureCanEditCourseContent(published, EMAIL));
+        assertFalse(courseAccessService.canManageCourse(published, EMAIL));
+        assertFalse(courseAccessService.canManageCourses(EMAIL));
+    }
+
+    @Test
+    void canEditCourseContent_shouldBeFalse_forAnAssistant_whileTheCourseIsADraft() {
+        givenEnrolment(UserRole.STUDENT, true);
+        assertFalse(courseAccessService.canEditCourseContent(draft, EMAIL));
+    }
+
+    @Test
+    void canEditCourseContent_shouldBeFalse_forOtherStudentsAndFormerStudents() {
+        givenEnrolment(UserRole.STUDENT, false);
+        assertFalse(courseAccessService.canEditCourseContent(published, EMAIL));
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> courseAccessService.ensureCanEditCourseContent(published, EMAIL));
+
+        givenEnrolment(UserRole.TEACHER, true);   // has become a teacher since, of other courses
+        ownedBy(published, "other@test.com");
+        assertFalse(courseAccessService.canEditCourseContent(published, EMAIL));
+    }
+
+    @Test
+    void canEditCourseContent_shouldBeFalse_withoutEnrolmentUserOrCourse() {
+        givenUser(UserRole.STUDENT, false);
+        when(enrollmentRepository.findByStudent_EmailAndCourse_CourseId(EMAIL, COURSE_ID)).thenReturn(Optional.empty());
+
+        assertFalse(courseAccessService.canEditCourseContent(published, EMAIL));
+        assertFalse(courseAccessService.canEditCourseContent(published, null));
+        assertFalse(courseAccessService.canEditCourseContent(null, EMAIL));
+    }
+
+    @Test
+    void canEditCourseContent_shouldBeTrue_forTheOwnerAndAdmins_alsoOfADraft() {
+        givenUser(UserRole.TEACHER, true);
+        ownedBy(draft, EMAIL);
+        assertTrue(courseAccessService.canEditCourseContent(draft, EMAIL));
+
+        givenUser(UserRole.ADMIN, false);
+        assertTrue(courseAccessService.canEditCourseContent(published, EMAIL));
+    }
 }

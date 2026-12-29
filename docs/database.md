@@ -1,6 +1,6 @@
 # Database diagrams
 
-The tables and their relationships, as built by the migrations in `src/main/resources/db/migration` (up to `V19`).
+The tables and their relationships, as built by the migrations in `src/main/resources/db/migration` (up to `V20`).
 GitHub shows the diagrams as pictures; in IntelliJ IDEA they need the Mermaid plugin.
 
 **How to read them.** A line goes from the table that is pointed at to the table with the foreign key, and is labelled with that foreign key column. `||--o{` means one to many, `||--o|` one to at most one, and `|o--o{` one to many where the foreign key may be empty. Tables without columns in a diagram are described in another section.
@@ -102,7 +102,7 @@ erDiagram
 
 ## Enrolments, groups and resource requests
 
-A student is enrolled in a course at most once (unique `student_id` and `course_id`). An enrolment also holds the student's completion status, average grade, review and group: a student has at most one group per course (`group_id`). A resource request can be assigned to another student (`assignee_id`), who answers it.
+A student is enrolled in a course at most once (unique `student_id` and `course_id`). An enrolment also holds the student's completion status, average grade, review and group: a student has at most one group per course (`group_id`). `assistant` marks a student who may edit the course's lectures and resources. A resource request can be assigned to another student (`assignee_id`), who answers it.
 
 ```mermaid
 erDiagram
@@ -125,6 +125,7 @@ erDiagram
         timestamp rated_at "optional"
         timestamp completed_at "optional"
         bigint group_id FK "optional"
+        boolean assistant "assistant teacher of the course"
     }
     course_groups {
         bigint group_id PK
@@ -315,6 +316,7 @@ erDiagram
 ## Rules the database does not enforce
 
 - An enrolment's group belongs to the same course: checked in `CourseGroupServiceImpl.assignGroups`.
+- Only a student is an assistant (`enrollments.assistant`): checked in `EnrollmentServiceImpl.setAssistant` and `CourseAccessServiceImpl.canEditCourseContent`.
 - A teacher's tutoring times do not overlap, and the end is after the start: checked in `TutoringServiceImpl.addSlot`.
 - Only `users.role` and `enrollments.completion_status` have a check constraint. Other fixed values, such as `courses.status` and `question_type`, are checked by the application.
 - Nothing is deleted by cascade in the database; `ContentCleanupServiceImpl` and JPA remove dependent rows (SCRUM-15).

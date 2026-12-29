@@ -93,8 +93,7 @@
         </div>
 
         <a class="btn btn-primary"
-           sec:authorize="hasAnyRole('TEACHER','ADMIN')"
-           th:if="${canManageCourse}"
+           th:if="${canEditContent}"
            th:href="@{/courses/{c}/lectures/add-lecture(c=${course.courseId})}">
             + Add Lecture
 <!--            th:if="${currentUserData['role'] == 'ADMIN' or (currentUserData['role'] == 'TEACHER' and currentUserData['teacherApproved'])}"-->
@@ -110,8 +109,7 @@
 
 
         <a class="btn btn-primary"
-           sec:authorize="hasAnyRole('TEACHER','ADMIN')"
-           th:if="${canManageCourse}"
+           th:if="${canEditContent}"
            th:href="@{/courses/{c}/lectures/add-lecture(c=${course.courseId})}">
             Create the first lecture
 <!--            th:if="${currentUserData['role'] == 'ADMIN' or (currentUserData['role'] == 'TEACHER' and currentUserData['teacherApproved'])}"-->
@@ -160,8 +158,7 @@
                     <span class="badge text-bg-secondary" th:if="${st.locked}">Locked</span>
                 </th:block>
 
-                <th:block sec:authorize="hasAnyRole('TEACHER','ADMIN')"
-                          th:if="${canManageCourse}">
+                <th:block th:if="${canEditContent}">
                     <form method="post" class="d-inline" th:if="${!it.first}"
                           th:action="@{/courses/{c}/lectures/{l}/move(c=${course.courseId}, l=${lec.lectureId}, direction='up')}">
                         <button class="btn btn-sm btn-outline-secondary" type="submit"

@@ -57,6 +57,13 @@ public class Enrollment {
     @JoinColumn(name = "group_id")
     private CourseGroup courseGroup;
 
+    /** SCRUM-37: the student may edit this course's lectures and resources (CourseAccessService.canEditCourseContent). */
+    @Column(name = "assistant", nullable = false)
+    private boolean assistant = false;
+
+    public boolean isAssistant() { return assistant; }
+    public void setAssistant(boolean assistant) { this.assistant = assistant; }
+
     public CourseGroup getCourseGroup() { return courseGroup; }
     public void setCourseGroup(CourseGroup courseGroup) { this.courseGroup = courseGroup; }
 

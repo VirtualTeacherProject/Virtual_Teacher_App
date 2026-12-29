@@ -306,6 +306,8 @@ public class EnrollmentMvcController {
         // SCRUM-52: "manager" means the course's own teacher or an admin
         boolean canManage = courseAccessService.canManageCourse(course, email);
         model.addAttribute("canManageCourse", canManage);
+        // SCRUM-37: assistants edit lectures and resources, nothing else
+        model.addAttribute("canEditContent", canManage || courseAccessService.canEditCourseContent(course, email));
         boolean canRequestResources = canAccessContent && !canManage && enrollment != null;
         model.addAttribute("canRequestResources", canRequestResources);
         model.addAttribute("resourceRequests",
@@ -378,7 +380,32 @@ public class EnrollmentMvcController {
 
         model.addAttribute("course", course);
         model.addAttribute("students", students);
+        model.addAttribute("assistantIds", enrollmentService.getAssistantIds(id));   // SCRUM-37
         return "course-students";
+    }
+
+    /** SCRUM-37: POST /courses/{id}/students/{studentId}/assistant?assistant=true|false (TEACHER/ADMIN) */
+    @PostMapping("/{id}/students/{studentId}/assistant")
+    @PreAuthorize("hasAnyRole('TEACHER','ADMIN')")
+    public String setAssistant(@PathVariable Long id,
+                               @PathVariable Long studentId,
+                               @RequestParam(defaultValue = "false") boolean assistant,
+                               Principal principal,
+                               RedirectAttributes ra) {
+        userService.ensureApprovedTeacher(principal.getName());
+        var course = courseService.getCourseById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Course", id));
+        courseAccessService.ensureCanManageCourse(course, principal.getName());
+
+        try {
+            enrollmentService.setAssistant(id, studentId, assistant);
+            ra.addFlashAttribute("msg", assistant ? "Assistant teacher added." : "Assistant teacher removed.");
+        } catch (EntityNotFoundException ex) {
+            ra.addFlashAttribute("error", "That student is no longer enrolled in this course.");
+        } catch (IllegalArgumentException ex) {
+            ra.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/courses/" + id + "/students";
     }
 
     // --- Enroll / Unenroll (authenticated) ----------------------------------

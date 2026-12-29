@@ -44,6 +44,17 @@ public interface EnrollmentService {
 
     void ensureStudentEnrolled(String studentEmail, Long courseId);
 
+    /** SCRUM-37: the user ids of the course's assistant teachers. */
+    Set<Long> getAssistantIds(Long courseId);
+
+    /**
+     * SCRUM-37: makes an enrolled student an assistant teacher of the course, or ends that.
+     * The caller checks that the logged-in user manages the course.
+     * Throws EntityNotFoundException when the user is not enrolled, and
+     * IllegalArgumentException when they are not a student.
+     */
+    void setAssistant(Long courseId, Long studentUserId, boolean assistant);
+
     /** A review must have at least this many characters (SCRUM-31). */
     int MIN_REVIEW_LENGTH = 75;
 

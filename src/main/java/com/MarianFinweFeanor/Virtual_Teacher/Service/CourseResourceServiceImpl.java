@@ -6,7 +6,6 @@ import com.MarianFinweFeanor.Virtual_Teacher.Repositories.CourseResourceReposito
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CourseAccessService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CourseResourceService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CourseService;
-import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.UserService;
 import com.MarianFinweFeanor.Virtual_Teacher.exceptions.EntityNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
@@ -24,17 +23,14 @@ public class CourseResourceServiceImpl implements CourseResourceService {
 
     private final CourseResourceRepository courseResourceRepository;
     private final CourseService courseService;
-    private final UserService userService;
     private final CourseAccessService courseAccessService;
 
     @Autowired
     public CourseResourceServiceImpl(CourseResourceRepository courseResourceRepository,
                                      CourseService courseService,
-                                     UserService userService,
                                      CourseAccessService courseAccessService) {
         this.courseResourceRepository = courseResourceRepository;
         this.courseService = courseService;
-        this.userService = userService;
         this.courseAccessService = courseAccessService;
     }
 
@@ -59,7 +55,9 @@ public class CourseResourceServiceImpl implements CourseResourceService {
     @Override
     public CourseResource addResource(Long courseId, String userEmail,
                                       String title, String url, String description) {
-        userService.ensureApprovedTeacher(userEmail);
+        // SCRUM-52: the course's own teacher or an admin; SCRUM-37: or its assistants
+        Course course = course(courseId);
+        courseAccessService.ensureCanEditCourseContent(course, userEmail);
 
         String cleanTitle = title == null ? "" : title.trim();
         if (cleanTitle.isEmpty()) {
@@ -88,10 +86,6 @@ public class CourseResourceServiceImpl implements CourseResourceService {
                     + CourseResource.MAX_DESCRIPTION_LENGTH + " characters");
         }
 
-        // SCRUM-52: only the course's own teacher or an admin
-        Course course = course(courseId);
-        courseAccessService.ensureCanManageCourse(course, userEmail);
-
         CourseResource resource = new CourseResource();
         resource.setCourse(course);
         resource.setTitle(cleanTitle);
@@ -103,14 +97,12 @@ public class CourseResourceServiceImpl implements CourseResourceService {
 
     @Override
     public void deleteResource(Long courseId, Long resourceId, String userEmail) {
-        userService.ensureApprovedTeacher(userEmail);
-
         CourseResource resource = courseResourceRepository.findById(resourceId)
                 // a resource of another course is treated as missing
                 .filter(found -> found.getCourse() != null
                         && courseId.equals(found.getCourse().getCourseId()))
                 .orElseThrow(() -> new EntityNotFoundException("Resource", resourceId));
-        courseAccessService.ensureCanManageCourse(resource.getCourse(), userEmail);   // SCRUM-52
+        courseAccessService.ensureCanEditCourseContent(resource.getCourse(), userEmail);   // SCRUM-52, SCRUM-37
 
         courseResourceRepository.delete(resource);
     }

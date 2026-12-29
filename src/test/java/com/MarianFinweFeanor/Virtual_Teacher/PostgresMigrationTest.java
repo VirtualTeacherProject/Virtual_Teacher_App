@@ -247,6 +247,7 @@ class PostgresMigrationTest {
         group.setName("Group A");
         em.persist(group);
         enrollment.setCourseGroup(group);
+        enrollment.setAssistant(true);   // SCRUM-37 (V20)
 
         // SCRUM-32 (V19)
         teacher.setTutoringEnabled(true);
@@ -262,6 +263,7 @@ class PostgresMigrationTest {
 
         assertThat(em.find(Enrollment.class, enrollment.getEnrollmentId()).getCourseGroup().getName())
                 .isEqualTo("Group A");
+        assertThat(em.find(Enrollment.class, enrollment.getEnrollmentId()).isAssistant()).isTrue();
         com.MarianFinweFeanor.Virtual_Teacher.Model.TutoringSlot storedSlot = em.find(com.MarianFinweFeanor.Virtual_Teacher.Model.TutoringSlot.class, slot.getSlotId());
         assertThat(storedSlot.getStartTime()).isEqualTo(java.time.LocalTime.of(9, 30));
         assertThat(storedSlot.getEndTime()).isEqualTo(java.time.LocalTime.of(23, 59));

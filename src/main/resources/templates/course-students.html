@@ -5,12 +5,28 @@
 <body>
 <h1 th:text="'Students in ' + ${course.title}">Students</h1>
 
+<p th:if="${msg}" role="status" style="color: green" th:text="${msg}">Saved</p>
+<p th:if="${error}" role="alert" style="color: #b00020" th:text="${error}">Error</p>
+
+<!-- SCRUM-37 -->
+<p>An assistant teacher can add, edit and reorder this course's lectures and manage its additional
+    resources. They cannot grade, take attendance, change the course or see this list.</p>
+
 <table>
-    <thead><tr><th>Name</th><th>Email</th></tr></thead>
+    <thead><tr><th>Name</th><th>Email</th><th>Assistant teacher</th></tr></thead>
     <tbody>
     <tr th:each="s : ${students}">
         <td th:text="${s.firstName + ' ' + s.lastName}">Name</td>
         <td th:text="${s.email}">email@example.com</td>
+        <td>
+            <form th:if="${s.role.name() == 'STUDENT'}" method="post" style="display: inline"
+                  th:with="isAssistant=${assistantIds.contains(s.userId)}"
+                  th:action="@{/courses/{c}/students/{s}/assistant(c=${course.courseId},s=${s.userId})}">
+                <strong th:if="${isAssistant}">Yes</strong>
+                <input type="hidden" name="assistant" th:value="${!isAssistant}">
+                <button th:text="${isAssistant ? 'Remove' : 'Make assistant'}">Make assistant</button>
+            </form>
+        </td>
     </tr>
     </tbody>
 </table>

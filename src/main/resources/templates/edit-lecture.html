@@ -45,11 +45,13 @@
 
         <!-- SCRUM-51 part B -->
         <div class="mb-3 form-check">
-            <input type="checkbox" class="form-check-input" id="assignmentRequired" th:field="*{assignmentRequired}">
+            <input type="checkbox" class="form-check-input" id="assignmentRequired" th:field="*{assignmentRequired}"
+                   th:disabled="${!canManageCourse}">
             <label class="form-check-label" for="assignmentRequired">This lecture has an assignment</label>
             <div class="form-text">
                 Students must submit it before marking the lecture as finished, and the lecture counts as
-                completed once you grade it.
+                completed once the teacher grades it.
+                <span id="assignment-teacher-only" th:unless="${canManageCourse}">Only the course's teacher can change this.</span>
             </div>
         </div>
 

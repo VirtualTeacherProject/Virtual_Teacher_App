@@ -5,7 +5,6 @@ import com.MarianFinweFeanor.Virtual_Teacher.Model.CourseResource;
 import com.MarianFinweFeanor.Virtual_Teacher.Repositories.CourseResourceRepository;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CourseAccessService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CourseService;
-import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.UserService;
 import com.MarianFinweFeanor.Virtual_Teacher.exceptions.EntityNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,7 +33,6 @@ class CourseResourceServiceImplTest {
 
     @Mock private CourseResourceRepository courseResourceRepository;
     @Mock private CourseService courseService;
-    @Mock private UserService userService;
     @Mock private CourseAccessService courseAccessService;
 
     @InjectMocks
@@ -122,7 +120,7 @@ class CourseResourceServiceImplTest {
         CourseResource saved = courseResourceService.addResource(
                 10L, TEACHER, "  Slides  ", "  " + URL + " ", "  Week 1 slides  ");
 
-        verify(userService).ensureApprovedTeacher(TEACHER);
+        verify(courseAccessService).ensureCanEditCourseContent(course, TEACHER);
         assertEquals(course, saved.getCourse());
         assertEquals("Slides", saved.getTitle());
         assertEquals(URL, saved.getUrl());
@@ -143,19 +141,21 @@ class CourseResourceServiceImplTest {
     }
 
     @Test
-    void addResource_shouldBeRefused_whenUserIsNotAnApprovedTeacher() {
-        doThrow(new AccessDeniedException("Your teacher account is pending admin approval."))
-                .when(userService).ensureApprovedTeacher(STUDENT);
+    void addResource_shouldRefuseAStudentWhoIsNoAssistant_beforeLookingAtTheInput() {   // SCRUM-37
+        courseExists();
+        doThrow(new AccessDeniedException("not allowed"))
+                .when(courseAccessService).ensureCanEditCourseContent(course, STUDENT);
 
         assertThrows(AccessDeniedException.class,
-                () -> courseResourceService.addResource(10L, STUDENT, "Slides", URL, null));
+                () -> courseResourceService.addResource(10L, STUDENT, " ", "javascript:alert(1)", null));
 
-        verifyNoInteractions(courseResourceRepository, courseService);
+        verifyNoInteractions(courseResourceRepository);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"", "   "})
     void addResource_shouldRejectBlankTitle(String title) {
+        courseExists();
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
                 () -> courseResourceService.addResource(10L, TEACHER, title, URL, null));
 
@@ -165,12 +165,14 @@ class CourseResourceServiceImplTest {
 
     @Test
     void addResource_shouldRejectNullTitle() {
+        courseExists();
         assertThrows(IllegalArgumentException.class,
                 () -> courseResourceService.addResource(10L, TEACHER, null, URL, null));
     }
 
     @Test
     void addResource_shouldRejectTitleLongerThanTheMaximum() {
+        courseExists();
         String title = "a".repeat(CourseResource.MAX_TITLE_LENGTH + 1);
 
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
@@ -185,6 +187,7 @@ class CourseResourceServiceImplTest {
             "javascript:alert(1)", "data:text/html,<script>alert(1)</script>",
             "https://", "http:///no-host"})
     void addResource_shouldRejectLinksThatAreNotHttpOrHttps(String url) {
+        courseExists();
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
                 () -> courseResourceService.addResource(10L, TEACHER, "Slides", url, null));
 
@@ -195,6 +198,7 @@ class CourseResourceServiceImplTest {
 
     @Test
     void addResource_shouldRejectNullLink() {
+        courseExists();
         assertThrows(IllegalArgumentException.class,
                 () -> courseResourceService.addResource(10L, TEACHER, "Slides", null, null));
     }
@@ -212,6 +216,7 @@ class CourseResourceServiceImplTest {
 
     @Test
     void addResource_shouldRejectLinkLongerThanTheMaximum() {
+        courseExists();
         String url = "https://example.com/" + "a".repeat(CourseResource.MAX_URL_LENGTH);
 
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
@@ -222,6 +227,7 @@ class CourseResourceServiceImplTest {
 
     @Test
     void addResource_shouldRejectDescriptionLongerThanTheMaximum() {
+        courseExists();
         String description = "a".repeat(CourseResource.MAX_DESCRIPTION_LENGTH + 1);
 
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
@@ -250,7 +256,7 @@ class CourseResourceServiceImplTest {
 
         courseResourceService.deleteResource(10L, 5L, TEACHER);
 
-        verify(userService).ensureApprovedTeacher(TEACHER);
+        verify(courseAccessService).ensureCanEditCourseContent(resource.getCourse(), TEACHER);
         verify(courseResourceRepository).delete(resource);
     }
 
@@ -272,23 +278,12 @@ class CourseResourceServiceImplTest {
                 () -> courseResourceService.deleteResource(10L, 5L, TEACHER));
     }
 
-    @Test
-    void deleteResource_shouldBeRefused_whenUserIsNotAnApprovedTeacher() {
-        doThrow(new AccessDeniedException("Your teacher account is pending admin approval."))
-                .when(userService).ensureApprovedTeacher(STUDENT);
-
-        assertThrows(AccessDeniedException.class,
-                () -> courseResourceService.deleteResource(10L, 5L, STUDENT));
-
-        verifyNoInteractions(courseResourceRepository);
-    }
-
     // --- SCRUM-52: only the course's own teacher or an admin ---------------------
 
     @Test
     void addResource_shouldBeRefused_forATeacherOfAnotherCourse() {
         courseExists();
-        doThrow(new org.springframework.security.access.AccessDeniedException("not your course")).when(courseAccessService).ensureCanManageCourse(course, TEACHER);
+        doThrow(new org.springframework.security.access.AccessDeniedException("not your course")).when(courseAccessService).ensureCanEditCourseContent(course, TEACHER);
 
         assertThrows(org.springframework.security.access.AccessDeniedException.class,
                 () -> courseResourceService.addResource(10L, TEACHER, "Slides", URL, null));
@@ -299,7 +294,7 @@ class CourseResourceServiceImplTest {
     void deleteResource_shouldBeRefused_forATeacherOfAnotherCourse() {
         CourseResource resource = resourceOf(10L);
         when(courseResourceRepository.findById(5L)).thenReturn(Optional.of(resource));
-        doThrow(new org.springframework.security.access.AccessDeniedException("not your course")).when(courseAccessService).ensureCanManageCourse(resource.getCourse(), TEACHER);
+        doThrow(new org.springframework.security.access.AccessDeniedException("not your course")).when(courseAccessService).ensureCanEditCourseContent(resource.getCourse(), TEACHER);
 
         assertThrows(org.springframework.security.access.AccessDeniedException.class,
                 () -> courseResourceService.deleteResource(10L, 5L, TEACHER));

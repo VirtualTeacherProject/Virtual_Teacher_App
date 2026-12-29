@@ -61,20 +61,18 @@ public class LectureMvcController {
     // --- Add Lecture (form) --------------------------------------------------
 
 
-    /** GET /courses/{courseId}/lectures/add-lecture (TEACHER) */
+    /** GET /courses/{courseId}/lectures/add-lecture (TEACHER/ADMIN, or an assistant: SCRUM-37) */
     @GetMapping("/add-lecture")
-    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('STUDENT', 'TEACHER', 'ADMIN')")
     public String showAddForm(@PathVariable Long courseId,
                               Model model,
                               Principal principal) {
 
-        //ensureApprovedTeacher(principal);
-        userService.ensureApprovedTeacher(principal.getName());
-
         var course = courseService.getCourseById(courseId)
                 .orElseThrow(() -> new EntityNotFoundException("Course", courseId));
-        courseAccessService.ensureCanManageCourse(course, principal.getName());   // SCRUM-52
+        courseAccessService.ensureCanEditCourseContent(course, principal.getName());   // SCRUM-52, SCRUM-37
 
+        model.addAttribute("canManageCourse", courseAccessService.canManageCourse(course, principal.getName()));
         model.addAttribute("course", course);
         model.addAttribute("lecture", new Lecture());   // course is attached on submit (server-side)
         return "add-lecture";
@@ -87,23 +85,26 @@ public class LectureMvcController {
                 "assignmentRequired", "live", "liveStart", "meetingUrl");
     }
 
-    /** POST /courses/{courseId}/lectures/add-lecture (TEACHER) */
+    /** POST /courses/{courseId}/lectures/add-lecture (TEACHER/ADMIN, or an assistant: SCRUM-37) */
     @PostMapping("/add-lecture")
-    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('STUDENT', 'TEACHER', 'ADMIN')")
     public String submitAdd(@PathVariable Long courseId,
                             @Valid @ModelAttribute("lecture") Lecture lecture,
                             BindingResult br,
                             Principal principal,
                             Model model,
                             RedirectAttributes ra) {
-        //ensureApprovedTeacher(principal);
-        userService.ensureApprovedTeacher(principal.getName());
         var course = courseService.getCourseById(courseId)
                 .orElseThrow(() -> new EntityNotFoundException("Course", courseId));
-        courseAccessService.ensureCanManageCourse(course, principal.getName());   // SCRUM-52
+        courseAccessService.ensureCanEditCourseContent(course, principal.getName());   // SCRUM-52, SCRUM-37
+        boolean canManage = courseAccessService.canManageCourse(course, principal.getName());
         rejectLiveWithoutStart(lecture, br);
+        if (!canManage) {
+            rejectUnsafeVideoLink(lecture, null, br);
+        }
 
         if (br.hasErrors()) {
+            model.addAttribute("canManageCourse", canManage);
             // view uses 'course' for form action/url
             model.addAttribute("course", course);
             return "add-lecture";
@@ -118,15 +119,13 @@ public class LectureMvcController {
 
     // --- Edit Lecture --------------------------------------------------------
 
-    /** GET /courses/{courseId}/lectures/{lectureId}/edit (TEACHER) */
+    /** GET /courses/{courseId}/lectures/{lectureId}/edit (TEACHER/ADMIN, or an assistant: SCRUM-37) */
     @GetMapping("/{lectureId}/edit")
-    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('STUDENT', 'TEACHER', 'ADMIN')")
     public String showEditForm(@PathVariable Long courseId,
                                @PathVariable Long lectureId,
                                Model model,
                                Principal principal) {
-        userService.ensureApprovedTeacher(principal.getName());
-
         var lecture = lectureService.getLecturesById(lectureId)
                 .orElseThrow(() -> new EntityNotFoundException("Lecture", lectureId));
 
@@ -134,17 +133,18 @@ public class LectureMvcController {
         if (lecture.getCourse() == null || !lecture.getCourse().getCourseId().equals(courseId)) {
             throw new IllegalArgumentException("Lecture does not belong to this course");
         }
-        courseAccessService.ensureCanManageCourse(lecture.getCourse(), principal.getName());   // SCRUM-52
+        courseAccessService.ensureCanEditCourseContent(lecture.getCourse(), principal.getName());   // SCRUM-52, SCRUM-37
 
-
+        model.addAttribute("canManageCourse",
+                courseAccessService.canManageCourse(lecture.getCourse(), principal.getName()));
         model.addAttribute("lecture", lecture);
         model.addAttribute("course", lecture.getCourse());
         return "edit-lecture";
     }
 
-    /** POST /courses/{courseId}/lectures/{lectureId}/edit (TEACHER) */
+    /** POST /courses/{courseId}/lectures/{lectureId}/edit (TEACHER/ADMIN, or an assistant: SCRUM-37) */
     @PostMapping("/{lectureId}/edit")
-    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('STUDENT', 'TEACHER', 'ADMIN')")
     public String submitEdit(@PathVariable Long courseId,
                              @PathVariable Long lectureId,
                              @Valid @ModelAttribute("lecture") Lecture updated,
@@ -152,8 +152,6 @@ public class LectureMvcController {
                              RedirectAttributes ra,
                              Principal principal,
                              Model model) {
-        userService.ensureApprovedTeacher(principal.getName());
-
         Lecture existing = lectureService.getLecturesById(lectureId)
                 .orElseThrow(() -> new EntityNotFoundException("Lecture", lectureId));
 
@@ -163,12 +161,19 @@ public class LectureMvcController {
                     "Lecture does not belong to this course"
             );
         }
-        courseAccessService.ensureCanManageCourse(existing.getCourse(), principal.getName());   // SCRUM-52
-
+        courseAccessService.ensureCanEditCourseContent(existing.getCourse(), principal.getName());   // SCRUM-52, SCRUM-37
+        boolean canManage = courseAccessService.canManageCourse(existing.getCourse(), principal.getName());
 
         rejectLiveWithoutStart(updated, br);
+        if (!canManage) {
+            // SCRUM-37: whether a lecture has an assignment decides who has completed the course and
+            // gets its certificate, and the assistant is one of its students
+            updated.setAssignmentRequired(existing.isAssignmentRequired());
+            rejectUnsafeVideoLink(updated, existing.getVideoUrl(), br);
+        }
 
         if (br.hasErrors()) {
+            model.addAttribute("canManageCourse", canManage);
             // the form posts back without the course, so put it back for the view
             updated.setLectureId(lectureId);
             updated.setCourse(existing.getCourse());
@@ -213,7 +218,9 @@ public class LectureMvcController {
         model.addAttribute("lectures", lectures);
         model.addAttribute("enrolled", enrolled);
         model.addAttribute("stateById", stateById);
-        model.addAttribute("canManageCourse", courseAccessService.canManageCourse(course, emailOf(principal)));   // SCRUM-52
+        boolean canManage = courseAccessService.canManageCourse(course, emailOf(principal));   // SCRUM-52
+        model.addAttribute("canEditContent",
+                canManage || courseAccessService.canEditCourseContent(course, emailOf(principal)));   // SCRUM-37
         model.addAttribute("completedCount", states.stream().filter(LectureState::completed).count());
         return "lectures";
     }
@@ -271,8 +278,10 @@ public class LectureMvcController {
                 .findFirst()
                 .orElse(new LectureState(lecture, false, false, locked));
         model.addAttribute("locked", locked);
-        model.addAttribute("canManageCourse",
-                courseAccessService.canManageCourse(lecture.getCourse(), email));   // SCRUM-52
+        boolean canManage = courseAccessService.canManageCourse(lecture.getCourse(), email);   // SCRUM-52
+        model.addAttribute("canManageCourse", canManage);
+        model.addAttribute("canEditContent",
+                canManage || courseAccessService.canEditCourseContent(lecture.getCourse(), email));   // SCRUM-37
         model.addAttribute("lectureState", lectureState);
 
         // SCRUM-20: private notes, for users who can access the course content.
@@ -379,21 +388,19 @@ public class LectureMvcController {
         return "redirect:/courses/" + courseId + "/lectures/" + lectureId;
     }
 
-    /** POST /courses/{courseId}/lectures/{lectureId}/move?direction=up|down (TEACHER/ADMIN) */
+    /** POST /courses/{courseId}/lectures/{lectureId}/move?direction=up|down (TEACHER/ADMIN, or an assistant: SCRUM-37) */
     @PostMapping("/{lectureId}/move")
-    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('STUDENT', 'TEACHER', 'ADMIN')")
     public String moveLecture(@PathVariable Long courseId,
                               @PathVariable Long lectureId,
                               @RequestParam String direction,
                               Principal principal) {
-        userService.ensureApprovedTeacher(principal.getName());
-
         Lecture lecture = lectureService.getLecturesById(lectureId)
                 .orElseThrow(() -> new EntityNotFoundException("Lecture", lectureId));
         if (lecture.getCourse() == null || !lecture.getCourse().getCourseId().equals(courseId)) {
             throw new EntityNotFoundException("Lecture", lectureId);
         }
-        courseAccessService.ensureCanManageCourse(lecture.getCourse(), principal.getName());
+        courseAccessService.ensureCanEditCourseContent(lecture.getCourse(), principal.getName());   // SCRUM-37
 
         lectureService.moveLecture(lectureId, "up".equalsIgnoreCase(direction));
         return "redirect:/courses/" + courseId + "/lectures";
@@ -401,6 +408,18 @@ public class LectureMvcController {
 
     private static String emailOf(Principal principal) {
         return principal == null ? null : principal.getName();
+    }
+
+    /**
+     * SCRUM-37: the video is shown as a link that teachers and students open, so an assistant can
+     * only save a web link (not javascript: and the like). A link that was already there may stay.
+     */
+    private static void rejectUnsafeVideoLink(Lecture lecture, String currentUrl, BindingResult br) {
+        String url = lecture.getVideoUrl();
+        if (url != null && !url.isBlank() && !url.equals(currentUrl)
+                && !url.trim().matches("(?i)https?://\\S+") && !br.hasFieldErrors("videoUrl")) {
+            br.rejectValue("videoUrl", "webLink", "The video link must start with http:// or https://");
+        }
     }
 
     /** SCRUM-51 part A: a live lecture needs its start time. */

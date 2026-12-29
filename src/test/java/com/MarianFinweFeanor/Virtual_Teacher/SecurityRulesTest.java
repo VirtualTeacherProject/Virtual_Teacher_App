@@ -48,13 +48,23 @@ class SecurityRulesTest {
                 .andExpect(redirectedUrlPattern("**/login"));
     }
 
+    // SCRUM-37: students reach the lecture and resource forms (an assistant teacher is a student);
+    // AssistantTeacherFlowTest checks that everyone else is refused there
     @Test
     @WithMockUser(roles = "STUDENT")
-    void managingCourseResources_shouldBeForbidden_forStudent() throws Exception {
-        mockMvc.perform(post("/courses/1/resources").with(csrf())
-                        .param("title", "x").param("url", "https://example.com"))
+    void choosingAssistantTeachers_shouldBeForbidden_forStudent() throws Exception {
+        mockMvc.perform(post("/courses/1/students/1/assistant").with(csrf()).param("assistant", "true"))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(post("/courses/1/resources/1/delete").with(csrf())).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void editingLectures_shouldRedirectAnonymousVisitorToLogin() throws Exception {
+        for (String url : new String[]{"/courses/1/lectures/add-lecture", "/courses/1/lectures/1/edit",
+                "/courses/1/lectures/1/move", "/courses/1/resources/1/delete", "/courses/1/students/1/assistant"}) {
+            mockMvc.perform(post(url).with(csrf()))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrlPattern("**/login"));
+        }
     }
 
     @Test
@@ -302,10 +312,8 @@ class SecurityRulesTest {
 
     @Test
     @WithMockUser(roles = "STUDENT")
-    void courseProgressAndLectureOrder_shouldBeForbidden_forStudent() throws Exception {
+    void courseProgress_shouldBeForbidden_forStudent() throws Exception {
         mockMvc.perform(get("/courses/1/progress")).andExpect(status().isForbidden());
-        mockMvc.perform(post("/courses/1/lectures/1/move").with(csrf()).param("direction", "up"))
-                .andExpect(status().isForbidden());
     }
 
     @Test

@@ -289,10 +289,9 @@
                 </span>
             </div>
 
-            <!-- Teacher/admin lecture management -->
+            <!-- Teacher/admin lecture management; assistants (SCRUM-37) only edit -->
             <div class="mt-3 d-flex gap-2"
-                 sec:authorize="hasAnyRole('TEACHER', 'ADMIN')"
-                 th:if="${canManageCourse}">
+                 th:if="${canEditContent}">
 
                 <a class="btn btn-outline-secondary"
                    th:href="@{|/courses/${courseId}/lectures/${lecture.lectureId}/edit|}">
@@ -302,7 +301,7 @@
                 <!-- SCRUM-28 / 51: attendance, only for live lectures of courses that require it -->
                 <a class="btn btn-outline-primary"
                    id="lecture-attendance-link"
-                   th:if="${lecture.course.attendanceRequired and lecture.live}"
+                   th:if="${canManageCourse and lecture.course.attendanceRequired and lecture.live}"
                    th:href="@{|/courses/${courseId}/lectures/${lecture.lectureId}/attendance|}">
                     Attendance
                 </a>

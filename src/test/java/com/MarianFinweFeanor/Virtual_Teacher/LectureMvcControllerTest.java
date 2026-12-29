@@ -529,8 +529,7 @@ class LectureMvcControllerTest {
         mockMvc.perform(post("/courses/1/lectures/5/move").param("direction", "up").principal(TEACHER_PRINCIPAL))
                 .andExpect(redirectedUrl("/courses/1/lectures"));
 
-        verify(userService).ensureApprovedTeacher(TEACHER);
-        verify(courseAccessService).ensureCanManageCourse(course, TEACHER);
+        verify(courseAccessService).ensureCanEditCourseContent(course, TEACHER);   // SCRUM-37
         verify(lectureService).moveLecture(5L, true);
     }
 
@@ -549,7 +548,7 @@ class LectureMvcControllerTest {
         approvedTeacher();
         given(courseAccessService.canManageCourse(course, TEACHER)).willReturn(false);
         doThrow(new org.springframework.security.access.AccessDeniedException("not yours"))
-                .when(courseAccessService).ensureCanManageCourse(course, TEACHER);
+                .when(courseAccessService).ensureCanEditCourseContent(course, TEACHER);
     }
 
     @Test

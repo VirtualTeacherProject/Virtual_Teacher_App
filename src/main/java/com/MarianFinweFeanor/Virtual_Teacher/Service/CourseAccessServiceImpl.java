@@ -1,6 +1,7 @@
 package com.MarianFinweFeanor.Virtual_Teacher.Service;
 
 import com.MarianFinweFeanor.Virtual_Teacher.Model.Course;
+import com.MarianFinweFeanor.Virtual_Teacher.Model.Enrollment;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.User;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.UserRole;
 import com.MarianFinweFeanor.Virtual_Teacher.Repositories.EnrollmentRepository;
@@ -107,6 +108,28 @@ public class CourseAccessServiceImpl implements CourseAccessService {
             throw new org.springframework.security.access.AccessDeniedException(
                     "Only the course's teacher or an admin can do this.");
         }
+    }
+
+    @Override
+    public boolean canEditCourseContent(Course course, String userEmail) {
+        return canManageCourse(course, userEmail) || isAssistant(course, userEmail);
+    }
+
+    @Override
+    public void ensureCanEditCourseContent(Course course, String userEmail) {
+        if (!canEditCourseContent(course, userEmail)) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Only the course's teacher, its assistants or an admin can do this.");
+        }
+    }
+
+    /** SCRUM-37 */
+    private boolean isAssistant(Course course, String userEmail) {
+        return course != null && userEmail != null && isPublished(course)
+                && enrollmentRepository.findByStudent_EmailAndCourse_CourseId(userEmail, course.getCourseId())
+                        .filter(Enrollment::isAssistant)
+                        .filter(e -> e.getStudent().getRole() == UserRole.STUDENT)
+                        .isPresent();
     }
 
     private boolean isPublished(Course course) {
