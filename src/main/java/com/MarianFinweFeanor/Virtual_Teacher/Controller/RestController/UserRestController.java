@@ -12,6 +12,7 @@ import com.MarianFinweFeanor.Virtual_Teacher.Model.User;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.UserService;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.security.Principal;
 import java.util.List;
 import java.util.Optional;
 
@@ -40,7 +41,9 @@ public class UserRestController {
     @GetMapping
     public ResponseEntity<List<User>> getAllUsers(@RequestParam(required = false) String firstName,
                                                   @RequestParam(required = false) String lastName,
-                                                  @RequestParam(required = false) String email) {
+                                                  @RequestParam(required = false) String email,
+                                                  Principal principal) {
+        ensureApprovedTeacher(principal);
         try {
             List<User> users = userService.getAllUsers(firstName, lastName, email);
             return ok(users);
@@ -73,7 +76,8 @@ public class UserRestController {
 
     // Get a user by ID
     @GetMapping("/{id}")
-    public ResponseEntity<User> getUserById(@PathVariable Long id) {
+    public ResponseEntity<User> getUserById(@PathVariable Long id, Principal principal) {
+        ensureApprovedTeacher(principal);
         try {
             return userService.getUserById(id)
                     .map(ResponseEntity::ok)
@@ -84,7 +88,8 @@ public class UserRestController {
     }
 
     @GetMapping("/email/{email}")
-    public ResponseEntity<User> getByEmail(@PathVariable String email) {
+    public ResponseEntity<User> getByEmail(@PathVariable String email, Principal principal) {
+        ensureApprovedTeacher(principal);
         // an unknown email throws EntityNotFoundException -> 404 (GlobalRestExceptionHandler)
         return ResponseEntity.ok(userService.findByEmail(email));
     }
@@ -99,5 +104,10 @@ public class UserRestController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
         }
 
+    }
+
+    /** Audit issue 23: anyone can register as a teacher, so the TEACHER role alone may not read users. */
+    private void ensureApprovedTeacher(Principal principal) {
+        userService.ensureApprovedTeacher(principal.getName());
     }
 }

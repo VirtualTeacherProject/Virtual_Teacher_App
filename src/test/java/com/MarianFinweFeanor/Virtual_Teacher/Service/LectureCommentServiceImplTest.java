@@ -1,9 +1,11 @@
 package com.MarianFinweFeanor.Virtual_Teacher.Service;
 
+import com.MarianFinweFeanor.Virtual_Teacher.Model.Course;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.Lecture;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.LectureComment;
 import com.MarianFinweFeanor.Virtual_Teacher.Model.User;
 import com.MarianFinweFeanor.Virtual_Teacher.Repositories.LectureCommentRepository;
+import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CourseAccessService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.LectureService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.UserService;
 import com.MarianFinweFeanor.Virtual_Teacher.exceptions.EntityNotFoundException;
@@ -32,16 +34,23 @@ class LectureCommentServiceImplTest {
     @Mock
     private UserService userService;
 
+    @Mock
+    private CourseAccessService courseAccessService;
+
     @InjectMocks
     private LectureCommentServiceImpl lectureCommentService;
 
     private Lecture lecture;
+    private Course course;
     private User user;
 
     @BeforeEach
     void setUp() {
         lecture = new Lecture();
         lecture.setLectureId(100L);
+        course = new Course();
+        course.setCourseId(10L);
+        lecture.setCourse(course);
 
         user = new User();
         user.setUserId(1L);
@@ -145,6 +154,7 @@ class LectureCommentServiceImplTest {
         when(lectureService.getLecturesById(100L))
                 .thenReturn(Optional.of(lecture));
 
+        when(courseAccessService.canAccessCourseContent(course, "student@test.com")).thenReturn(true);
         when(userService.findByEmail("student@test.com"))
                 .thenReturn(user);
 
@@ -167,6 +177,7 @@ class LectureCommentServiceImplTest {
         when(lectureService.getLecturesById(100L))
                 .thenReturn(Optional.of(lecture));
 
+        when(courseAccessService.canAccessCourseContent(course, "student@test.com")).thenReturn(true);
         when(userService.findByEmail("student@test.com"))
                 .thenReturn(user);
 
@@ -186,6 +197,7 @@ class LectureCommentServiceImplTest {
         when(lectureService.getLecturesById(100L))
                 .thenReturn(Optional.of(lecture));
 
+        when(courseAccessService.canAccessCourseContent(course, "missing@test.com")).thenReturn(true);
         when(userService.findByEmail("missing@test.com"))
                 .thenThrow(
                         new EntityNotFoundException(
@@ -213,10 +225,17 @@ class LectureCommentServiceImplTest {
                 .save(any(LectureComment.class));
     }
 
+    /** Audit issue 23: decided by the lecture's own course, whatever course the URL names. */
+    @Test
+    void addComment_shouldBeRefused_withoutAccessToTheLecturesCourse() {
+        when(lectureService.getLecturesById(100L)).thenReturn(Optional.of(lecture));
+        when(courseAccessService.canAccessCourseContent(course, "student@test.com")).thenReturn(false);
 
+        IllegalStateException exception = assertThrows(IllegalStateException.class,
+                () -> lectureCommentService.addComment(100L, "student@test.com", "Good lecture"));
 
-
-
-
-
+        assertEquals("You must be enrolled in this course to comment.", exception.getMessage());
+        verifyNoInteractions(userService);
+        verify(lectureCommentRepository, never()).save(any(LectureComment.class));
+    }
 }

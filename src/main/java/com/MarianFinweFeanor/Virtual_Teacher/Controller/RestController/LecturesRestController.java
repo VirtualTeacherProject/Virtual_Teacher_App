@@ -6,6 +6,7 @@ import com.MarianFinweFeanor.Virtual_Teacher.Model.LectureResponse;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CourseAccessService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CourseService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.LectureService;
+import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.UserService;
 import com.MarianFinweFeanor.Virtual_Teacher.exceptions.EntityNotFoundException;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,22 +22,27 @@ public class LecturesRestController {
     private final LectureService lectureService;
     private final CourseService courseService;               // SCRUM-52
     private final CourseAccessService courseAccessService;   // SCRUM-52
+    private final UserService userService;                   // audit issue 23
 
     @Autowired
     public LecturesRestController(LectureService lectureService,
                                   CourseService courseService,
-                                  CourseAccessService courseAccessService) {
+                                  CourseAccessService courseAccessService,
+                                  UserService userService) {
         this.lectureService = lectureService;
         this.courseService = courseService;
         this.courseAccessService = courseAccessService;
+        this.userService = userService;
     }
     // Audit issue 16: every endpoint answers LectureResponse, never the entity
     @GetMapping
-    public List<LectureResponse> getAllLectures() {
+    public List<LectureResponse> getAllLectures(Principal principal) {
+        ensureApprovedTeacher(principal);
         return lectureService.getAllLectures().stream().map(LectureResponse::from).toList();
     }
     @GetMapping("/{id}")
-    public LectureResponse getLectureById(@PathVariable Long id) {
+    public LectureResponse getLectureById(@PathVariable Long id, Principal principal) {
+        ensureApprovedTeacher(principal);
         return lectureService.getLecturesById(id).map(LectureResponse::from).orElseThrow(()->new ResponseStatusException(
                 org.springframework.http.HttpStatus.NOT_FOUND, String.format("Lecture with id %d not found", id)));
     }
@@ -77,6 +83,11 @@ public class LecturesRestController {
         Lecture lecture = lectureService.getLecturesById(lectureId)
                 .orElseThrow(() -> new EntityNotFoundException("Lecture", lectureId));
         courseAccessService.ensureCanManageCourse(lecture.getCourse(), emailOf(principal));
+    }
+
+    /** Audit issue 23: anyone can register as a teacher, so the TEACHER role alone may not read the videos. */
+    private void ensureApprovedTeacher(Principal principal) {
+        userService.ensureApprovedTeacher(principal.getName());
     }
 
     private static String emailOf(Principal principal) {

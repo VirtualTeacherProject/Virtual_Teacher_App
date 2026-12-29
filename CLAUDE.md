@@ -60,7 +60,7 @@ Note that `EnrollmentMvcController` is mapped to `/courses` and is effectively t
 2. `@PreAuthorize("hasAnyRole(...)")` on controller methods.
 3. An explicit `userService.ensureApprovedTeacher(principal.getName())` call inside teacher-only handlers.
 
-Layer 3 exists because `ROLE_TEACHER` alone is not sufficient: users who register as teachers get `teacherApproved = false` and must be approved by an admin (`/admin/users/pending-teachers`). Admins always pass `ensureApprovedTeacher` and can use all teacher functionality.
+Layer 3 exists because `ROLE_TEACHER` alone is not sufficient: users who register as teachers get `teacherApproved = false` and must be approved by an admin (`/admin/users/pending-teachers`). Admins always pass `ensureApprovedTeacher` and can use all teacher functionality. This includes read-only and `/api` handlers (audit issue 23): `UnapprovedTeacherAccessTest` calls every route as an unapproved teacher and as a student, and fails if the teacher gets further. If it reports a 400 for a new route, add the route's parameters to `PARAMS` there.
 
 Course management additionally goes through `CourseAccessService.ensureCanManageCourse` (SCRUM-52): only the course's own teacher or an admin.
 

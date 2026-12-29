@@ -47,6 +47,7 @@ class LecturesRestControllerTest {
     @MockBean private LectureService lectureService;
     @MockBean private CourseService courseService;
     @MockBean private CourseAccessService courseAccessService;
+    @MockBean private com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.UserService userService;
     @MockBean private UserRepository userRepository;
 
     private Course course;
@@ -230,5 +231,19 @@ class LecturesRestControllerTest {
         mockMvc.perform(put("/api/lectures/5").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"New\"}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    /** Audit issue 23 */
+    @Test
+    void reading_shouldAnswer403Json_forATeacherWaitingForApproval() throws Exception {
+        doThrow(new AccessDeniedException("pending")).when(userService).ensureApprovedTeacher(TEACHER);
+
+        for (String url : new String[]{"/api/lectures", "/api/lectures/5"}) {
+            mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(url))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.status").value(403))
+                    .andExpect(jsonPath("$.videoUrl").doesNotExist());
+        }
+        org.mockito.Mockito.verifyNoInteractions(lectureService);
     }
 }

@@ -32,7 +32,6 @@ public class LectureMvcController {
     private final CourseService courseService;      // breadcrumbs, ownership
     private final AssignmentService assignmentService;
     private final LectureCommentService lectureCommentService;
-    private final EnrollmentService enrollmentService;
     private final CourseAccessService courseAccessService;  // draft visibility + enrollment-gated content
     private final LectureNoteService lectureNoteService;    // SCRUM-20 private notes
     private final LectureProgressService lectureProgressService;   // SCRUM-51 part B
@@ -43,7 +42,6 @@ public class LectureMvcController {
                                 CourseService courseService,
                                 AssignmentService assignmentService,
                                 LectureCommentService lectureCommentService,
-                                EnrollmentService enrollmentService,
                                 CourseAccessService courseAccessService,
                                 LectureNoteService lectureNoteService,
                                 LectureProgressService lectureProgressService) {
@@ -52,7 +50,6 @@ public class LectureMvcController {
         this.courseService = courseService;
         this.assignmentService = assignmentService;
         this.lectureCommentService = lectureCommentService;
-        this.enrollmentService = enrollmentService;
         this.courseAccessService = courseAccessService;
         this.lectureNoteService = lectureNoteService;
         this.lectureProgressService = lectureProgressService;
@@ -327,14 +324,6 @@ public class LectureMvcController {
         }
 
         try {
-            User user = userService.findByEmail(principal.getName());
-
-            // Only students need to be enrolled before commenting.
-            // Teachers and admins can comment without being enrolled.
-            if (user.getRole() == UserRole.STUDENT) {
-                enrollmentService.ensureStudentEnrolled(principal.getName(), courseId);
-            }
-
             lectureCommentService.addComment(lectureId, principal.getName(), comment);
 
             ra.addFlashAttribute("msg", "Comment added.");

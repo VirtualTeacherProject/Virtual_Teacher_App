@@ -42,8 +42,6 @@ public interface EnrollmentService {
 
     void ensureCanRateCourse(Long studentUserId, Long courseId);
 
-    void ensureStudentEnrolled(String studentEmail, Long courseId);
-
     /** SCRUM-37: the user ids of the course's assistant teachers. */
     Set<Long> getAssistantIds(Long courseId);
 

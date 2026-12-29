@@ -330,48 +330,6 @@ class EnrollmentServiceImplTest {
     }
 
     @Test
-    void ensureStudentEnrolled_shouldNotThrow_whenEnrollmentExists() {
-        when(enrollmentRepo.findByStudent_EmailAndCourse_CourseId(
-                "student@test.com",
-                10L
-        )).thenReturn(Optional.of(enrollment));
-
-        assertDoesNotThrow(() ->
-                enrollmentService.ensureStudentEnrolled(
-                        "student@test.com",
-                        10L
-                )
-        );
-
-        verify(enrollmentRepo)
-                .findByStudent_EmailAndCourse_CourseId(
-                        "student@test.com",
-                        10L
-                );
-    }
-
-    @Test
-    void ensureStudentEnrolled_shouldThrowIllegalStateException_whenEnrollmentDoesNotExist() {
-        when(enrollmentRepo.findByStudent_EmailAndCourse_CourseId(
-                "student@test.com",
-                10L
-        )).thenReturn(Optional.empty());
-
-        IllegalStateException exception = assertThrows(
-                IllegalStateException.class,
-                () -> enrollmentService.ensureStudentEnrolled(
-                        "student@test.com",
-                        10L
-                )
-        );
-
-        assertEquals(
-                "You must be enrolled in this course to comment.",
-                exception.getMessage()
-        );
-    }
-
-    @Test
     void getStudentsInCourse_shouldReturnStudentsFromRepository() {
         User secondStudent = new User();
         secondStudent.setUserId(2L);

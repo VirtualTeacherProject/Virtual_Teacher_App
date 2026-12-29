@@ -186,4 +186,19 @@ class UserRestControllerTest {
                 .andExpect(jsonPath("$.email").value("umut@test.com"))
                 .andExpect(jsonPath("$.courses").doesNotExist());
     }
+
+    /** Audit issue 23 */
+    @Test
+    @WithMockUser(username = "pending@test.com", roles = "TEACHER")
+    void reading_shouldAnswer403Json_forATeacherWaitingForApproval() throws Exception {
+        org.mockito.Mockito.doThrow(new org.springframework.security.access.AccessDeniedException("pending"))
+                .when(userService).ensureApprovedTeacher("pending@test.com");
+
+        for (String url : new String[]{"/api/users", "/api/users/1", "/api/users/email/known@test.com"}) {
+            mockMvc.perform(get(url))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.status").value(403));
+        }
+        org.mockito.Mockito.verify(userService, org.mockito.Mockito.never()).getUserById(1L);
+    }
 }

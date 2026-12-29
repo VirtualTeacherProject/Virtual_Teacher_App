@@ -6,6 +6,7 @@ import com.MarianFinweFeanor.Virtual_Teacher.Model.User;
 import com.MarianFinweFeanor.Virtual_Teacher.Repositories.LectureCommentRepository;
 import com.MarianFinweFeanor.Virtual_Teacher.Repositories.LectureRepository;
 import com.MarianFinweFeanor.Virtual_Teacher.Repositories.UserRepository;
+import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.CourseAccessService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.LectureCommentService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.LectureService;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.UserService;
@@ -19,16 +20,21 @@ import java.util.List;
 @Service
 public class LectureCommentServiceImpl implements LectureCommentService {
 
+    static final String NOT_ENROLLED = "You must be enrolled in this course to comment.";
+
     private final LectureCommentRepository lectureCommentRepository;
     private final LectureService lectureService;
     private final UserService userService;
+    private final CourseAccessService courseAccessService;   // audit issue 23
 
     public LectureCommentServiceImpl(LectureCommentRepository lectureCommentRepository,
                                      LectureService lectureService,
-                                     UserService userService) {
+                                     UserService userService,
+                                     CourseAccessService courseAccessService) {
         this.lectureCommentRepository = lectureCommentRepository;
         this.lectureService = lectureService;
         this.userService = userService;
+        this.courseAccessService = courseAccessService;
     }
 
     @Override
@@ -44,6 +50,11 @@ public class LectureCommentServiceImpl implements LectureCommentService {
 
         Lecture lecture = lectureService.getLecturesById(lectureId)
         .orElseThrow(() -> new EntityNotFoundException("Lecture", lectureId));
+
+        // Audit issue 23: enrolled users, approved teachers and admins; the lecture's own course counts
+        if (!courseAccessService.canAccessCourseContent(lecture.getCourse(), userEmail)) {
+            throw new IllegalStateException(NOT_ENROLLED);
+        }
 
         User author = userService.findByEmail(userEmail);
         // User Service is not returning optional, so for now i did minimal change.
