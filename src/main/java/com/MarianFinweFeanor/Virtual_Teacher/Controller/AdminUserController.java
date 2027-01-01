@@ -27,6 +27,13 @@ public class AdminUserController {
     private final UserService userService;
     private final com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.EmailVerificationService emailVerificationService;   // SCRUM-43
 
+    private static final String OWN_ROLE = "You can't change your own role.";
+
+    /** Audit issue 25: a role change counts at once, so the only admin could not undo their own. */
+    private boolean isOwnAccount(User user, UserDetails currentUser) {
+        return userService.findByEmail(currentUser.getUsername()).getUserId().equals(user.getUserId());
+    }
+
     // list all users
     @GetMapping
     public String listUsers(@RequestParam(name = "q", required = false) String q, Model model) {
@@ -38,9 +45,15 @@ public class AdminUserController {
 
     // make user a teacher
     @PostMapping("/{id}/make-teacher")
-    public String makeTeacher(@PathVariable Long id, RedirectAttributes ra) {
+    public String makeTeacher(@PathVariable Long id, RedirectAttributes ra,
+                              @AuthenticationPrincipal UserDetails currentUser) {
         User user = userService.getUserById(id)
                 .orElseThrow(() -> new EntityNotFoundException("User", id));   // issue 7: 404, not 500
+
+        if (isOwnAccount(user, currentUser)) {
+            ra.addFlashAttribute("error", OWN_ROLE);
+            return "redirect:/admin/users";
+        }
 
         user.setRole(UserRole.TEACHER);
         userService.updateUser( user);
@@ -63,9 +76,15 @@ public class AdminUserController {
 
     // make user student again
     @PostMapping("/{id}/make-student")
-    public String makeStudent(@PathVariable Long id, RedirectAttributes ra) {
+    public String makeStudent(@PathVariable Long id, RedirectAttributes ra,
+                              @AuthenticationPrincipal UserDetails currentUser) {
         User user = userService.getUserById(id)
                 .orElseThrow(() -> new EntityNotFoundException("User", id));   // issue 7: 404, not 500
+
+        if (isOwnAccount(user, currentUser)) {
+            ra.addFlashAttribute("error", OWN_ROLE);
+            return "redirect:/admin/users";
+        }
 
         user.setRole(UserRole.STUDENT);
         userService.updateUser(user);

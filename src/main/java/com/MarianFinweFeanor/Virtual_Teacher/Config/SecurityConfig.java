@@ -15,6 +15,7 @@ import org.springframework.security.crypto.password.NoOpPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.EmailVerificationService;
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 
@@ -278,6 +279,8 @@ public class SecurityConfig {
                         .permitAll()
                 )
                 .headers(headers -> headers.frameOptions(frame -> frame.disable())) // required for H2 console
+                // Audit issue 25: role and status as they are now, before any rule is checked
+                .addFilterBefore(new CurrentAccountFilter(userDetailsService), AnonymousAuthenticationFilter.class)
                 // SCRUM-43: unverified users cannot change anything
                 .addFilterAfter(new EmailVerificationFilter(emailVerificationService), AuthorizationFilter.class)
                 .build();

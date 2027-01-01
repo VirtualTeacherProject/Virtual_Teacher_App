@@ -1,12 +1,18 @@
 package com.MarianFinweFeanor.Virtual_Teacher;
 
+import com.MarianFinweFeanor.Virtual_Teacher.Model.User;
+import com.MarianFinweFeanor.Virtual_Teacher.Model.UserRole;
+import com.MarianFinweFeanor.Virtual_Teacher.Repositories.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -22,10 +28,31 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@TestPropertySource(properties = "spring.datasource.url=jdbc:h2:mem:security-rules;DB_CLOSE_DELAY=-1")
+@Transactional
 class SecurityRulesTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    /** Audit issue 25: a logged-in user without an account is logged out, so the mock users need one. */
+    @BeforeEach
+    void createAccounts() {
+        for (UserRole role : UserRole.values()) {
+            User user = new User();
+            user.setEmail(role.name().toLowerCase() + "@test.com");
+            user.setPassword("{noop}x");
+            user.setFirstName("First");
+            user.setLastName("Last");
+            user.setRole(role);
+            user.setStatus("ACTIVE");
+            user.setEmailVerified(true);
+            userRepository.save(user);
+        }
+    }
 
     @Test
     void submissionDownload_shouldRedirectAnonymousVisitorToLogin() throws Exception {
@@ -51,7 +78,7 @@ class SecurityRulesTest {
     // SCRUM-37: students reach the lecture and resource forms (an assistant teacher is a student);
     // AssistantTeacherFlowTest checks that everyone else is refused there
     @Test
-    @WithMockUser(roles = "STUDENT")
+    @WithMockUser(username = "student@test.com", roles = "STUDENT")
     void choosingAssistantTeachers_shouldBeForbidden_forStudent() throws Exception {
         mockMvc.perform(post("/courses/1/students/1/assistant").with(csrf()).param("assistant", "true"))
                 .andExpect(status().isForbidden());
@@ -83,7 +110,7 @@ class SecurityRulesTest {
     }
 
     @Test
-    @WithMockUser(roles = "TEACHER")
+    @WithMockUser(username = "teacher@test.com", roles = "TEACHER")
     void resourceRequest_shouldBeForbidden_forTeacher() throws Exception {
         mockMvc.perform(post("/courses/1/resource-requests").with(csrf()).param("message", "x"))
                 .andExpect(status().isForbidden());
@@ -91,7 +118,7 @@ class SecurityRulesTest {
 
     // SCRUM-36
     @Test
-    @WithMockUser(roles = "STUDENT")
+    @WithMockUser(username = "student@test.com", roles = "STUDENT")
     void managingResourceRequests_shouldBeForbidden_forStudent() throws Exception {
         mockMvc.perform(post("/courses/1/resource-requests/1/status").with(csrf()).param("status", "RESOLVED"))
                 .andExpect(status().isForbidden());
@@ -100,7 +127,7 @@ class SecurityRulesTest {
     }
 
     @Test
-    @WithMockUser(roles = "TEACHER")
+    @WithMockUser(username = "teacher@test.com", roles = "TEACHER")
     void answeringResourceRequest_shouldBeForbidden_forTeacher() throws Exception {
         mockMvc.perform(post("/courses/1/resource-requests/1/response").with(csrf()).param("response", "x"))
                 .andExpect(status().isForbidden());
@@ -116,7 +143,7 @@ class SecurityRulesTest {
     }
 
     @Test
-    @WithMockUser(roles = "STUDENT")
+    @WithMockUser(username = "student@test.com", roles = "STUDENT")
     void lectureApi_shouldBeForbidden_forStudent() throws Exception {
         mockMvc.perform(get("/api/lectures")).andExpect(status().isForbidden());
         mockMvc.perform(get("/api/lectures/1")).andExpect(status().isForbidden());
@@ -124,7 +151,7 @@ class SecurityRulesTest {
     }
 
     @Test
-    @WithMockUser(roles = "STUDENT")
+    @WithMockUser(username = "student@test.com", roles = "STUDENT")
     void courseApiWrites_shouldBeForbidden_forStudent() throws Exception {
         mockMvc.perform(post("/api/courses").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isForbidden());
@@ -135,7 +162,7 @@ class SecurityRulesTest {
 
     // Audit issue 18
     @Test
-    @WithMockUser(roles = "STUDENT")
+    @WithMockUser(username = "student@test.com", roles = "STUDENT")
     void courseStudentsApi_shouldBeForbidden_forStudent() throws Exception {
         mockMvc.perform(get("/api/courses/1/students")).andExpect(status().isForbidden());
     }
@@ -148,13 +175,13 @@ class SecurityRulesTest {
     }
 
     @Test
-    @WithMockUser(roles = "STUDENT")
+    @WithMockUser(username = "student@test.com", roles = "STUDENT")
     void userApiDelete_shouldBeForbidden_forStudent() throws Exception {
         mockMvc.perform(delete("/api/users/1")).andExpect(status().isForbidden());
     }
 
     @Test
-    @WithMockUser(roles = "STUDENT")
+    @WithMockUser(username = "student@test.com", roles = "STUDENT")
     void studentSearch_shouldBeForbidden_forStudent() throws Exception {
         mockMvc.perform(get("/students").param("q", "a")).andExpect(status().isForbidden());
     }
@@ -167,14 +194,14 @@ class SecurityRulesTest {
     }
 
     @Test
-    @WithMockUser(roles = "STUDENT")
+    @WithMockUser(username = "student@test.com", roles = "STUDENT")
     void userApiSearch_shouldBeForbidden_forStudent() throws Exception {
         mockMvc.perform(get("/api/users").param("email", "a")).andExpect(status().isForbidden());
         mockMvc.perform(get("/api/users/1")).andExpect(status().isForbidden());
     }
 
     @Test
-    @WithMockUser(roles = "TEACHER")
+    @WithMockUser(username = "teacher@test.com", roles = "TEACHER")
     void userApiDelete_shouldBeForbidden_forTeacher() throws Exception {
         mockMvc.perform(delete("/api/users/1")).andExpect(status().isForbidden());
     }
@@ -182,7 +209,7 @@ class SecurityRulesTest {
     // --- SCRUM-48: prerequisite courses ---------------------------------------
 
     @Test
-    @WithMockUser(roles = "STUDENT")
+    @WithMockUser(username = "student@test.com", roles = "STUDENT")
     void managingPrerequisites_shouldBeForbidden_forStudent() throws Exception {
         mockMvc.perform(post("/courses/1/prerequisites").with(csrf()).param("prerequisiteCourseId", "2"))
                 .andExpect(status().isForbidden());
@@ -212,7 +239,7 @@ class SecurityRulesTest {
     }
 
     @Test
-    @WithMockUser(roles = "STUDENT")
+    @WithMockUser(username = "student@test.com", roles = "STUDENT")
     void managingTheEntranceExam_shouldBeForbidden_forStudent() throws Exception {
         // the page shows the correct answers
         mockMvc.perform(get("/courses/1/exam/manage")).andExpect(status().isForbidden());
@@ -243,7 +270,7 @@ class SecurityRulesTest {
     }
 
     @Test
-    @WithMockUser(roles = "STUDENT")
+    @WithMockUser(username = "student@test.com", roles = "STUDENT")
     void studentGroups_shouldBeForbidden_forStudent() throws Exception {
         mockMvc.perform(get("/courses/1/groups")).andExpect(status().isForbidden());
         for (String url : GROUP_WRITES) {
@@ -271,8 +298,18 @@ class SecurityRulesTest {
     }
 
     @Test
-    @WithMockUser(roles = {"STUDENT", "ADMIN"})
-    void managingTutoringTimes_shouldBeForbidden_forAnyoneButTeachers() throws Exception {
+    @WithMockUser(username = "student@test.com", roles = "STUDENT")
+    void managingTutoringTimes_shouldBeForbidden_forStudent() throws Exception {
+        assertTutoringTimesAreForbidden();
+    }
+
+    @Test
+    @WithMockUser(username = "admin@test.com", roles = "ADMIN")
+    void managingTutoringTimes_shouldBeForbidden_forAdmin() throws Exception {
+        assertTutoringTimesAreForbidden();
+    }
+
+    private void assertTutoringTimesAreForbidden() throws Exception {
         mockMvc.perform(get("/profile/tutoring")).andExpect(status().isForbidden());
         for (String url : TUTORING_WRITES) {
             mockMvc.perform(post(url).with(csrf())).andExpect(status().isForbidden());
@@ -293,7 +330,7 @@ class SecurityRulesTest {
     }
 
     @Test
-    @WithMockUser(roles = "STUDENT")
+    @WithMockUser(username = "student@test.com", roles = "STUDENT")
     void attendance_shouldBeForbidden_forStudent() throws Exception {
         mockMvc.perform(get("/courses/1/lectures/1/attendance")).andExpect(status().isForbidden());
         mockMvc.perform(post("/courses/1/lectures/1/attendance").with(csrf()).param("absent", "2"))
@@ -311,7 +348,7 @@ class SecurityRulesTest {
     }
 
     @Test
-    @WithMockUser(roles = "STUDENT")
+    @WithMockUser(username = "student@test.com", roles = "STUDENT")
     void courseProgress_shouldBeForbidden_forStudent() throws Exception {
         mockMvc.perform(get("/courses/1/progress")).andExpect(status().isForbidden());
     }
