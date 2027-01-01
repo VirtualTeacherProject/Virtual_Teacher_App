@@ -43,8 +43,9 @@ public class SecurityConfig {
 
 
 
+    // static: DefaultAdmin needs it while this class is still waiting for CustomUserDetailsService
     @Bean
-    public PasswordEncoder passwordEncoder() {
+    public static PasswordEncoder passwordEncoder() {
         String idForEncode = "bcrypt";
         Map<String, PasswordEncoder> encoders = new HashMap<>();
         encoders.put("bcrypt", new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder(12));

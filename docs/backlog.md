@@ -59,7 +59,8 @@ SCRUM-40	Git history should clearly communicate development order, features and 
 All tickets below are NOT STARTED unless marked otherwise: no code, entity, dependency or commit for them exists on main (checked 2026-11-18; SCRUM-53 added 2026-12-08 and done 2026-12-10; rechecked 2026-12-15 after SCRUM-44: 11 NOT STARTED, 2 PARTIAL).
 
 ### 0. Security — done (SCRUM-53)
-Open bugs and security work without a Jira ticket: docs/backlog-audit.md, issues 24 to 32 (2026-12-29).
+Open bugs and security work without a Jira ticket: docs/backlog-audit.md, issues 25 to 32 (2026-12-29).
+Fixed (2027-01-01): in production the first admin is created from ADMIN_EMAIL and ADMIN_PASSWORD instead of fixed values; see docs/backlog-audit.md, issue 24.
 # Ticket	Description	Status	Evidence / notes
 SCRUM-53	Requests can only set the fields a user may change (mass assignment)	DONE	See "Completed". Found 2026-12-08 (anonymous POST /register with role=ADMIN created an admin; userId=<n> overwrote account n).
 Follow-up idea (not in this ticket): replace entity binding with small form/request objects everywhere.

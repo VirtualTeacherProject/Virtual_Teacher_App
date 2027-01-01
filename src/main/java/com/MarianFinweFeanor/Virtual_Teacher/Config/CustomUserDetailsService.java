@@ -28,11 +28,12 @@ import java.util.Optional;
 @Service
 public class CustomUserDetailsService implements UserDetailsService {
     private final    UserRepository userRepository;   // Repository used to fetch users from the database
-    private User user;
+    private final DefaultAdmin defaultAdmin;
 
     @Autowired
-    public CustomUserDetailsService(UserRepository userRepository) {
+    public CustomUserDetailsService(UserRepository userRepository, DefaultAdmin defaultAdmin) {
         this.userRepository = userRepository;
+        this.defaultAdmin = defaultAdmin;
     }
 
     /**
@@ -90,7 +91,8 @@ public class CustomUserDetailsService implements UserDetailsService {
                 .authorities(authorities)
                 // optionally drive enabled/disabled off your "status" column
                 .accountExpired(false)
-                .accountLocked(false)
+                // audit issue 24: the public local admin account cannot log in to production
+                .accountLocked(defaultAdmin.isLoginRefused(user))
                 .credentialsExpired(false)
                 .disabled(user.getStatus() != null && !"ACTIVE".equalsIgnoreCase(user.getStatus()))
                 .build();

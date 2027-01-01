@@ -33,7 +33,7 @@ There is no linter or formatter configured.
 
 Local URLs: app `http://localhost:8080/`, Swagger `/swagger-ui/index.html`, H2 console `/h2-console` (JDBC URL `jdbc:h2:file:./data/virtual_teacher_db`, user `sa`, password `password`).
 
-A default admin (`admin1@example.com` / `Admin12345`) is seeded at startup by the `seedAdmin` `CommandLineRunner` in `VirtualTeacherApplication` (skipped under the `test` profile).
+`Config/AdminSeeder` creates the first admin at startup if it does not exist yet (skipped under the `test` profile). Locally that is `admin1@example.com` / `Admin12345` (`Config/DefaultAdmin`). Under `prod` it comes from `ADMIN_EMAIL` and `ADMIN_PASSWORD`; without them no admin is created, and the local account cannot log in there while it has that public password (audit issue 24). Never put production values in the repository.
 
 ## The README is out of date
 
@@ -95,7 +95,7 @@ Passwords use a `DelegatingPasswordEncoder` (bcrypt default, `{noop}` accepted f
 
 - Default profile: H2 file database at `./data/virtual_teacher_db`, SQL logging on. `src/main/resources/db/database.sql` is a stale MySQL-dialect reference and is not executed (`insert.sql` is a no-op `SELECT 1`).
 - **Schema is owned by Flyway (SCRUM-50)**, in `src/main/resources/db/migration`; both profiles use `ddl-auto=validate`. Any entity change that touches the schema needs a new `V<n>__description.sql` that runs on both H2 and PostgreSQL — never edit a migration that has already been applied. Update the diagrams in `docs/database.md` with it: `DatabaseDiagramTest` compares them with the migrated schema (SCRUM-26). Databases from before Flyway are baselined at version 0, so `V1` (all `if not exists`) also runs on them. `PostgresMigrationTest` runs the migrations on an embedded PostgreSQL.
-- `prod` profile (`application-prod.properties`): PostgreSQL configured from `PORT`, `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`.
+- `prod` profile (`application-prod.properties`): PostgreSQL configured from `PORT`, `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`; the first admin from `ADMIN_EMAIL`, `ADMIN_PASSWORD`.
 - `data/` and `uploads/` hold local runtime state and are gitignored. `data/` is fully untracked (audit issue 21); older files in `uploads/` are still tracked — don't commit new ones.
 - H2 is 2.3.232 (audit issue 21). A database file written by H2 2.1 cannot be opened by it; convert it once with the export/import commands in docs/backlog-audit.md, issue 21. A fresh clone gets an empty database that Flyway builds.
 
