@@ -827,4 +827,56 @@ class UserServiceImplTest {
         verify(referralService, never()).markJoined(any(), any());
         verify(userRepository, never()).save(any());
     }
+
+    // --- audit issue 26: changing one's own password -----------------------------
+
+    private void givenTheCurrentPasswordIs(String password) {
+        when(userRepository.findByEmail("student@test.com")).thenReturn(Optional.of(student));
+        student.setPassword("old-hash");
+        lenient().when(passwordEncoder.matches(password, "old-hash")).thenReturn(true);
+    }
+
+    @Test
+    void changePassword_shouldStoreTheHashOfTheNewPassword() {
+        givenTheCurrentPasswordIs("old-password");
+        when(passwordEncoder.encode("new-password")).thenReturn("new-hash");
+
+        userService.changePassword("student@test.com", "old-password", "new-password");
+
+        assertEquals("new-hash", student.getPassword());
+        verify(userRepository).save(student);
+    }
+
+    @Test
+    void changePassword_shouldRefuse_whenTheCurrentPasswordIsWrong() {
+        givenTheCurrentPasswordIs("old-password");
+
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> userService.changePassword("student@test.com", "guess", "new-password"));
+
+        assertEquals("The current password is not correct.", e.getMessage());
+        assertEquals("old-hash", student.getPassword());
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void changePassword_shouldAccept8To50Characters() {
+        for (int length : new int[]{8, 50}) {
+            givenTheCurrentPasswordIs("old-password");
+            userService.changePassword("student@test.com", "old-password", "x".repeat(length));
+        }
+        verify(userRepository, times(2)).save(student);
+    }
+
+    @Test
+    void changePassword_shouldRefuseAPasswordThatIsTooShort_tooLong_blankOrTheSame() {
+        givenTheCurrentPasswordIs("old-password");
+
+        for (String refused : List.of("", "x".repeat(7), "x".repeat(51), " ".repeat(10), "old-password")) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> userService.changePassword("student@test.com", "old-password", refused), refused);
+        }
+        assertEquals("old-hash", student.getPassword());
+        verify(userRepository, never()).save(any());
+    }
 }

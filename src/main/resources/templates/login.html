@@ -38,6 +38,8 @@
 <h2>Login</h2>
 
 <p th:if="${msg}" id="login-msg" th:text="${msg}" style="color: green">Account created</p>
+<!-- Audit issue 26 -->
+<p th:if="${param.passwordChanged}" id="login-password-changed" style="color: green">Your password was changed. Please log in with the new one.</p>
 <!-- Audit issue 25: the account was deactivated or deleted while logged in -->
 <p th:if="${param.ended}" id="login-ended" style="color: #b00">You have been logged out. Please log in again.</p>
 <p th:if="${param.error}" id="login-error" style="color: #b00">Wrong email or password, or the account is deactivated.</p>

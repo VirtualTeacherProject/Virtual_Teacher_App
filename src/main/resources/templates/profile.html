@@ -34,6 +34,26 @@
     <button type="submit">Update Profile</button>
 </form>
 
+<!-- Audit issue 26 -->
+<h3 id="password">Change password</h3>
+<p th:if="${passwordError}" id="password-error" th:text="${passwordError}" style="color: #b00"></p>
+<form th:action="@{/profile/password}" method="post">
+    <!-- tells password managers which account this is; not read by the server -->
+    <input type="text" th:value="${user.email}" autocomplete="username" hidden />
+
+    <label for="currentPassword">Current password:</label><br>
+    <input type="password" id="currentPassword" name="currentPassword" required autocomplete="current-password" /><br><br>
+
+    <label for="newPassword">New password (8 to 50 characters):</label><br>
+    <input type="password" id="newPassword" name="newPassword" minlength="8" maxlength="50" required autocomplete="new-password" /><br><br>
+
+    <label for="confirmPassword">New password again:</label><br>
+    <input type="password" id="confirmPassword" name="confirmPassword" minlength="8" maxlength="50" required autocomplete="new-password" /><br><br>
+
+    <p>You will be logged out on all devices and can log in again with the new password.</p>
+    <button type="submit">Change password</button>
+</form>
+
 <!-- SCRUM-32 -->
 <p id="tutoring-link" th:if="${user.hasTeacherProfile()}">
     <a th:href="@{/profile/tutoring}">Tutoring times</a> |

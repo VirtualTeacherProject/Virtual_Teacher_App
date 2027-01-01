@@ -184,6 +184,24 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    public void changePassword(String email, String currentPassword, String newPassword) {
+        User user = findByEmail(email);
+        if (!passwordEncoder.matches(currentPassword, user.getPassword())) {
+            throw new IllegalArgumentException("The current password is not correct.");
+        }
+        if (newPassword.isBlank() || newPassword.length() < PASSWORD_MIN_LENGTH
+                || newPassword.length() > PASSWORD_MAX_LENGTH) {
+            throw new IllegalArgumentException("The new password must have " + PASSWORD_MIN_LENGTH
+                    + " to " + PASSWORD_MAX_LENGTH + " characters.");
+        }
+        if (newPassword.equals(currentPassword)) {
+            throw new IllegalArgumentException("The new password must be different from the current one.");
+        }
+        user.setPassword(passwordEncoder.encode(newPassword));
+        userRepository.save(user);
+    }
+
+    @Override
     public List<User> findPendingTeachers() {
 
         return userRepository.findByRoleAndTeacherApprovedFalse(UserRole.TEACHER);

@@ -85,17 +85,10 @@ public class CustomUserDetailsService implements UserDetailsService {
          */
 
 
-        return org.springframework.security.core.userdetails.User
-                .withUsername(user.getEmail())
-                .password(user.getPassword())
-                .authorities(authorities)
-                // optionally drive enabled/disabled off your "status" column
-                .accountExpired(false)
-                // audit issue 24: the public local admin account cannot log in to production
-                .accountLocked(defaultAdmin.isLoginRefused(user))
-                .credentialsExpired(false)
-                .disabled(user.getStatus() != null && !"ACTIVE".equalsIgnoreCase(user.getStatus()))
-                .build();
+        boolean enabled = user.getStatus() == null || "ACTIVE".equalsIgnoreCase(user.getStatus());
+        // audit issue 24: the public local admin account cannot log in to production
+        boolean nonLocked = !defaultAdmin.isLoginRefused(user);
+        return new AccountDetails(user.getEmail(), user.getPassword(), enabled, nonLocked, authorities);
     }
 
 }

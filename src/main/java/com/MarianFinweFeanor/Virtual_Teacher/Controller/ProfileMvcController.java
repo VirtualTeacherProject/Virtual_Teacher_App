@@ -2,12 +2,17 @@ package com.MarianFinweFeanor.Virtual_Teacher.Controller;
 
 import com.MarianFinweFeanor.Virtual_Teacher.Model.User;
 import com.MarianFinweFeanor.Virtual_Teacher.Service.Interfaces.UserService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.security.Principal;
@@ -62,6 +67,28 @@ public class ProfileMvcController {
         return "redirect:/profile";
     }
 
+    /** Audit issue 26. Afterwards every session of the account ends; the user logs in with the new password. */
+    @PostMapping("/profile/password")
+    public String changePassword(@RequestParam String currentPassword,
+                                 @RequestParam String newPassword,
+                                 @RequestParam String confirmPassword,
+                                 Authentication auth,
+                                 HttpServletRequest request,
+                                 HttpServletResponse response,
+                                 RedirectAttributes attrs) {
+        try {
+            if (!newPassword.equals(confirmPassword)) {
+                throw new IllegalArgumentException("The two new passwords are not the same.");
+            }
+            userService.changePassword(auth.getName(), currentPassword, newPassword);
+        } catch (IllegalArgumentException e) {
+            attrs.addFlashAttribute("passwordError", e.getMessage());
+            return "redirect:/profile";
+        }
+        // this session; CurrentAccountFilter ends the others at their next request
+        new SecurityContextLogoutHandler().logout(request, response, auth);
+        return "redirect:/login?passwordChanged";
+    }
 
 }
 

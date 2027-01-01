@@ -24,7 +24,8 @@ import java.util.Set;
 /**
  * Audit issue 25: the session keeps the role and status from the login, so this reads them again
  * on every request. A changed role counts at once; a deactivated, locked or deleted account is
- * logged out (web requests go to the login page, API requests get 401 JSON).
+ * logged out (web requests go to the login page, API requests get 401 JSON). So is every session
+ * from before a password change (audit issue 26).
  *
  * Added to the security filter chain in SecurityConfig, before authorisation, so it is not a bean
  * (and does not run in @WebMvcTest slices).
@@ -49,7 +50,7 @@ public class CurrentAccountFilter extends OncePerRequestFilter {
         }
 
         UserDetails account = loadUsableAccount(auth.getName());
-        if (account == null) {
+        if (account == null || passwordChangedSinceLogin(auth, account)) {
             new SecurityContextLogoutHandler().logout(request, response, auth);   // ends the session
             refuse(request, response);
             return;
@@ -74,6 +75,12 @@ public class CurrentAccountFilter extends OncePerRequestFilter {
         } catch (UsernameNotFoundException deleted) {
             return null;
         }
+    }
+
+    private static boolean passwordChangedSinceLogin(Authentication auth, UserDetails account) {
+        return auth.getPrincipal() instanceof AccountDetails atLogin
+                && account instanceof AccountDetails now
+                && !now.hasSamePasswordAs(atLogin);
     }
 
     private static void refuse(HttpServletRequest request, HttpServletResponse response) throws IOException {

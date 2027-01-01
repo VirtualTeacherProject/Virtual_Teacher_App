@@ -70,6 +70,7 @@ class UnapprovedTeacherAccessTest {
         PARAMS.putAll(Map.of("email", "new@test.com", "password", "Passw0rd!x", "firstName", "Taken", "lastName", "Over",
                 "role", "STUDENT", "friendEmail", "friend@test.com", "q", "a", "query", "a"));
         PARAMS.putAll(Map.of("dayOfWeek", "MONDAY", "day", "MONDAY", "startTime", "10:00", "endTime", "11:00"));
+        PARAMS.putAll(Map.of("currentPassword", "wrong", "newPassword", "Passw0rd!x", "confirmPassword", "Passw0rd!x"));
     }
 
     @Autowired MockMvc mockMvc;

@@ -30,6 +30,18 @@ public interface UserService {
 
     User updateUser(User user);
 
+    /** The password rules of the sign-up form and of changePassword. */
+    int PASSWORD_MIN_LENGTH = 8;
+    int PASSWORD_MAX_LENGTH = 50;
+
+    /**
+     * Audit issue 26: a user changes their own password.
+     *
+     * @throws IllegalArgumentException with a message for the user if the current password is
+     *                                  wrong or the new one is not allowed
+     */
+    void changePassword(String email, String currentPassword, String newPassword);
+
     /** Enrolls the user in the course if not already enrolled. */
     void enrollInCourse(String userEmail, Long courseId);
 
